@@ -5,6 +5,44 @@ from datetime import date
 
 sys.path.insert(0, os.path.abspath("../src"))
 
+
+def _ensure_gallery():
+    """Draw the gallery figures (docs/gallery/, not in the repository) from
+    synthetic data when any is missing; about three minutes. Set
+    MPAS_STAT_DOCS_NO_GALLERY=1 to build without them."""
+    if os.environ.get("MPAS_STAT_DOCS_NO_GALLERY") == "1":
+        return
+    tests = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "tests"))
+    sys.path.insert(0, tests)
+    import gallery
+    if all(os.path.exists(os.path.join(gallery.DOCS_GALLERY, f"{n}.png")) for n in gallery.GALLERY):
+        return
+    import shutil
+    import tempfile
+    work = tempfile.mkdtemp(prefix="mpas_stat_gallery_")
+    try:
+        print("Drawing the gallery figures from synthetic data (docs/gallery/) ...")
+        figures = gallery.build_gallery(work)
+        gallery.update_docs({n: p for n, p in figures.items() if os.path.exists(p)})
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+_ensure_gallery()
+
+
+def _clear_generated_api():
+    """Remove the autosummary pages of earlier builds. autosummary never
+    deletes them, so after switching to a branch without some module its
+    stale page fails to import ("No module named ..."). They are rebuilt
+    from the current code on every run, in a few seconds."""
+    import shutil
+    shutil.rmtree(os.path.join(os.path.dirname(os.path.abspath(__file__)), "api", "generated"),
+                  ignore_errors=True)
+
+
+_clear_generated_api()
+
 project = "MPAS-STAT"
 author = "MPAS-STAT contributors"
 copyright = f"{date.today().year}, {author}"

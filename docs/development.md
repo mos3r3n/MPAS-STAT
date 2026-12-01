@@ -14,7 +14,10 @@ python -m pyflakes src tests
 ```
 
 The suite builds small synthetic MPAS and IODA files, so it needs no real
-data. `tests/test_examples.py` loads every YAML in `examples/` and
+data. `tests/test_gallery.py` runs every pipeline end to end on the
+synthetic data of `tests/synthetic.py` (about three minutes), checks that
+every {doc}`gallery` figure is drawn and copies them into `docs/gallery/`;
+set `MPAS_STAT_SKIP_GALLERY=1` to skip it in a quick run. `tests/test_examples.py` loads every YAML in `examples/` and
 `configs/`, so a renamed option fails the tests until the examples follow.
 
 ## Continuous integration
@@ -31,6 +34,10 @@ warnings treated as errors and, on `main`, publishes it to GitHub Pages
 ```bash
 sphinx-build -W -b html docs docs/_build/html
 ```
+
+The gallery images are not in the repository; when any is missing, the
+build draws them first (`docs/conf.py`, about three minutes). Set
+`MPAS_STAT_DOCS_NO_GALLERY=1` to skip that, for a build without figures.
 
 Pages are Markdown (MyST). The API reference is generated from docstrings
 (NumPy or Google style, via napoleon); `tests/test_docs.py` fails if a
