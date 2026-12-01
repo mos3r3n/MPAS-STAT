@@ -30,6 +30,19 @@ def _ensure_gallery():
 
 _ensure_gallery()
 
+
+def _clear_generated_api():
+    """Remove the autosummary pages of earlier builds. autosummary never
+    deletes them, so after switching to a branch without some module its
+    stale page fails to import ("No module named ..."). They are rebuilt
+    from the current code on every run, in a few seconds."""
+    import shutil
+    shutil.rmtree(os.path.join(os.path.dirname(os.path.abspath(__file__)), "api", "generated"),
+                  ignore_errors=True)
+
+
+_clear_generated_api()
+
 project = "MPAS-STAT"
 author = "MPAS-STAT contributors"
 copyright = f"{date.today().year}, {author}"
