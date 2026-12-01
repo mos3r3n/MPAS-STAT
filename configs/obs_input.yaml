@@ -73,3 +73,4 @@ statistics:
   normalized_departures: true # departures / assumed obs error (and / total spread)
   channel_correlations: true  # radiances: channel x channel Desroziers covariances
   # correlation_channels: {amsua_n19: all}   # default: the sensor's configured channels
+  cloud_verification: true  # ABI/AHI: cloud categories + symmetric cloud impact (needs geoval_/ydiags_ files)

@@ -61,6 +61,16 @@ Rank histogram
   How often the observation falls at each rank among the sorted
   ensemble members; flat for a reliable ensemble (§5.7).
 
+Cloud categories
+  Observations classed by whether the observed and the model cloud
+  fraction exceed a threshold: both cloudy, model-only cloud, obs-only
+  cloud, both clear (§2.9).
+
+Symmetric cloud impact (SCI)
+  ½(|BTclr − BTobs| + |BTclr − BTbak|), how cloudy a scene is in the
+  observations and the model together (Okamoto et al. 2014); the O−B
+  spread of all-sky radiances grows with it (§2.9).
+
 Domain
   A latitude–longitude box over which observation-space statistics are
   averaged (`domains`). Model space uses latitude `regions`.

@@ -22,6 +22,7 @@ from .common import (
     obs_diag_forecast_file,
     profile_key_for_domain,
 )
+from . import cloud
 from .sensor_config import get_bin_method
 
 # ============================================================================
@@ -47,6 +48,7 @@ def _write_diag_dataset(out_file: str, results: Dict, bin_method: int, diagtypes
         <diagtype>/<var>/1D/<profile_key>/<stat>
         <diagtype>/<var>/2D/lat_lon/<stat>
         <diagtype>/<var>/2D/lat_vert/<stat>   (pressure/height sensors only)
+        <diagtype>/<var>/cloud/<domain>/...    (cloud verification, ABI/AHI)
     """
     var_names = list(results["variables"])
     domains = results["domain_names"]
@@ -116,6 +118,11 @@ def _write_diag_dataset(out_file: str, results: Dict, bin_method: int, diagtypes
 
             for iv, var in enumerate(var_names):
                 var_grp = diag_grp.createGroup(nc_group_name(var))
+
+                # ---- cloud verification (IR radiances, O−B / O−F) ----
+                if "cloud_cfg" in results:
+                    cloud.write_group(var_grp, results, diagtype, (iexp,) + time_idx, iv,
+                                      domains, results["cloud_cfg"])
 
                 # ---- 0D: domain-averaged scalar stats ----
                 d0 = var_grp.createGroup("0D")

@@ -77,6 +77,7 @@ from .common import (
     resolve_statistics_settings,
     resolve_time_settings,
 )
+from .cloud_figures import export_cloud_tables, generate_cloud_graphics
 from .error_export import export_error_estimates
 from .scorecard import generate_scorecards
 from .experiments import (
@@ -135,6 +136,13 @@ def _process_sensor(config, diag_obs, sensor_graphic_dir, diag_base_dir):
         if not ok:
             print(f"ERROR in {job[0].__name__} ({diag_obs}):\n{err}")
     print(f"[{diag_obs}] finished {len(jobs)} figures")
+    if config["plot_settings"].get("write_cloud_tables", True):
+        try:
+            for path in export_cloud_tables(config, diag_obs, diag_base_dir,
+                                            os.path.join(sensor_graphic_dir, "cloud")):
+                print(f"Saved {path}")
+        except Exception:
+            print(f"ERROR writing cloud-verification tables ({diag_obs}):\n{traceback.format_exc()}")
     if config["plot_settings"].get("write_error_tables", True):
         try:
             for path in export_error_estimates(config, diag_obs, diag_base_dir):
@@ -910,6 +918,7 @@ def generate_plots(config, diag_obs, graphic_out_dir, diag_base_dir):
     jobs += generate_ensemble_graphics(config, diag_obs, graphic_out_dir, diag_base_dir)
     jobs += generate_normdep_graphics(config, diag_obs, graphic_out_dir, diag_base_dir)
     jobs += generate_channel_correlation_graphics(config, diag_obs, graphic_out_dir, diag_base_dir)
+    jobs += generate_cloud_graphics(config, diag_obs, graphic_out_dir, diag_base_dir)
 
     if diag_obs.startswith("sfc"):
         return jobs

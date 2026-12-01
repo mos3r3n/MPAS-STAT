@@ -42,6 +42,8 @@ def correlation_channels(settings, diag_obs, configured, bak_file=None):
         with h5py.File(bak_file, "r") as f:
             for grp in ("ombg", "ObsValue", "hofx0", "hofx"):
                 if grp in f and "brightnessTemperature" in f[grp]:
+                    if "Channel" in f:      # e.g. ABI: channels 7-16
+                        return [int(c) for c in f["Channel"][:]]
                     return list(range(1, f[grp]["brightnessTemperature"].shape[1] + 1))
         return [int(c) for c in configured]
     return [int(c) for c in choice]

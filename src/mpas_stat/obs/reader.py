@@ -244,6 +244,19 @@ def _ensemble_spread(members: np.ndarray, ddof: int, finite_correction: bool) ->
     return np.sqrt(var)
 
 
+def _channel_column(f, channel: int) -> int:
+    """Column of radiance ``channel`` in 2-D datasets: its position in the
+    file's ``Channel`` coordinate when there is one (e.g. ABI channels
+    7-16 are columns 0-9), else ``channel - 1``."""
+    if "Channel" in f:
+        chans = np.asarray(f["Channel"][:]).astype(int)
+        hit = np.nonzero(chans == int(channel))[0]
+        if hit.size:
+            return int(hit[0])
+        raise KeyError(f"channel {channel} not in the file's Channel coordinate {chans.tolist()}")
+    return int(channel) - 1
+
+
 def load_observation_data(filename: str, diag_obs: str, diag_var: Union[str, int],
                         bin_method: int, outerloop: int, nmember: int,
                         settings: Optional[Dict] = None):
@@ -308,8 +321,10 @@ def load_observation_data(filename: str, diag_obs: str, diag_var: Union[str, int
     try:
         with h5py.File(filename, 'r') as f:
             if bin_method == 3:  # radiances: one channel of brightnessTemperature
+                column = _channel_column(f, diag_var)
+
                 def read(group):
-                    return f[group]['brightnessTemperature'][:, diag_var-1]
+                    return f[group]['brightnessTemperature'][:, column]
             else:
                 def read(group):
                     return f[group][diag_var][:]
@@ -425,6 +440,16 @@ def load_observation_data(filename: str, diag_obs: str, diag_var: Union[str, int
                 if nmember > 1:
                     obs_vector['spread'] *= 1000.
                     obs_vector['totSpread'] *= 1000.
+
+            # Cloud verification (IR radiances, O−B / O−F only): observed and
+            # model cloud fraction and clear-sky BT -- see mpas_stat.obs.cloud.
+            if (bin_method == 3 and outerloop == 0 and settings is not None
+                    and settings.get("cloud_verification")
+                    and get_obs_config(diag_obs).cloud):
+                from . import cloud
+                obs_vector.update(cloud.read_cloud_inputs(f, filename, column, diag_var))
+                bt = np.asarray(read('ObsValue'), dtype=np.float64)
+                obs_vector['bt_obs'] = np.where(np.abs(bt) < 1.0e10, bt, np.nan)
 
             return obs_vector
 

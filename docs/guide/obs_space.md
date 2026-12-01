@@ -158,6 +158,10 @@ To add an observation type, add an entry there:
 | `level_bin_kwargs` | Custom bins (`bin_width`, `bin_bottom`, `bin_top`) |
 | `cycle_interval_hours` | The sensor's own cycle spacing, e.g. 12 h for radiosondes |
 | `cycle_valid_hours` | UTC hours the sensor reports at, e.g. `[0, 12]` for radiosondes (§2.7) |
+| `cloud` | IR imager with cloud verification (§2.9): `abi_g16/g18/g19`, `ahi_himawari8/9` |
+
+Radiance channels are read through the file's `Channel` coordinate when it
+has one (ABI channels 7–16 are columns 0–9), else as column `channel − 1`.
 
 ## 2.4 Figures
 
@@ -266,6 +270,7 @@ Drawn for `da` experiments with O−A (error diagnostics) and for ensembles
 | `rank_histogram/`, `spread_skill/` | Ensemble reliability | §5.7 |
 | `normalized_departure/` | Departures divided by σo and by total spread | §5.8 |
 | `channel_correlation/` | Inter-channel error correlations (radiances) | §5.9 |
+| `cloud/` | ABI/AHI by cloud: categories, cloud-mask scores, error against cloud impact | {doc}`§2.9 <cloud>` |
 
 ### Forecasts (O−F)
 
@@ -312,6 +317,10 @@ omb/ | oma/ | omf/             O−B and O−A (cycling files) or O−F (forecas
 channel_covariance/            radiance channel covariances (§5.9)
 ```
 
+ABI/AHI files also hold `<diagtype>/channel_<N>/cloud/<domain>/` for O−B
+and O−F: counts and moments per cloud category and per symmetric-cloud-
+impact bin (§2.9).
+
 `Spread` and `TotalSpread` are written only for ensembles. The error,
 reliability and normalized-departure variables of §5.6–5.8 are added to
 the same groups.
@@ -319,6 +328,9 @@ the same groups.
 ## 2.6 Radar reflectivity
 
 A separate, opt-in product: see {doc}`radar`.
+
+Infrared radiances (ABI, AHI) are also verified by cloud: see
+{doc}`cloud` (§2.9).
 
 ## 2.7 Details
 
@@ -364,3 +376,4 @@ a separate `obsout_da_<obs>_ana.h5`. The file is chosen from `n_member`.
 | `mpas_stat.obs.binning`, `bounds` | Statistics kernels; `latlon_domain: auto` |
 | `mpas_stat.obs.process`, `writer` | Per-sensor processing; statistics files |
 | `mpas_stat.obs.collect`, `experiments`, `figures`, `scorecard` | Graphics stage |
+| `mpas_stat.obs.cloud`, `cloud_figures` | Cloud verification of IR radiances (§2.9) |

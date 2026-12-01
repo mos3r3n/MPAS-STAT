@@ -31,6 +31,7 @@ from .common import (
     resolve_statistics_settings,
     resolve_time_settings,
 )
+from . import cloud
 from .matching import paired_indices, restrict_to_common_sample
 from .reader import (
     build_filename,
@@ -229,6 +230,21 @@ def _store_domain_stats(results: Dict, tag: str, idx: Tuple, iv: int, obs_vec: D
         valid = stats["count"][:num_lev] > 0
         results[f"{field}_{tag}_bin"][idx + (valid, iv)] = stats[agg][:num_lev][valid]
 
+    if "cloud_cfg" in results:
+        cloud.store(results, tag, idx, iv, obs_vec, qc, results["cloud_cfg"])
+
+
+def _allocate_cloud(results: Dict, config: Dict, diag_obs: str, settings: Dict, tags) -> None:
+    """Cloud-verification arrays for the O−B / O−F tags of a cloud-capable
+    sensor (mpas_stat.obs.cloud), when statistics.cloud_verification is on."""
+    if not (settings.get("cloud_verification") and get_obs_config(diag_obs).cloud):
+        return
+    cfg = cloud.settings_of(config)
+    tags = [t for t in tags if t != "oma"]
+    shape = results[f"count_{tags[0]}"].shape
+    cloud.allocate(results, tags, shape, len(cloud.sci_edges(cfg)) - 1)
+    results["cloud_cfg"] = cfg
+
 
 def _metadata(times, levels, obs_config, domains: Dict) -> Dict:
     return {
@@ -284,6 +300,7 @@ def process_experiment(config: Dict, diag_obs: str) -> Dict:
     results.update(_metadata(times, levels, obs_config, domains))
     results["n_member"] = list(config["experiments"]["n_member"])
     results.update(_grid_metadata(grids))
+    _allocate_cloud(results, config, diag_obs, settings, ("omb", "oma"))
 
     plot_oma = config["plot_settings"].get("plot_oma", True)
     experiments = []
@@ -616,6 +633,7 @@ def process_forecast_experiment(config: Dict, diag_obs: str) -> Dict:
     results["n_member"] = list(config["experiments"]["n_member"])
     results["leads"] = leads
     results.update(_grid_metadata(grids))
+    _allocate_cloud(results, config, diag_obs, settings, ("omf",))
 
     hofx_dir = config["paths"].get("hofx_dir")
     experiments = [

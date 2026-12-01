@@ -169,6 +169,10 @@ DEFAULT_CONFIG = {
         # a sensor to a channel list or "all"; default: its configured channels.
         "channel_correlations": True,
         "correlation_channels": {},
+        # Cloud verification of IR radiances (ABI/AHI): cloud categories,
+        # contingency scores and symmetric cloud impact, for O−B and O−F
+        # (mpas_stat.obs.cloud; settings in the top-level ``cloud`` block).
+        "cloud_verification": True,
     },
 }
 
@@ -183,6 +187,7 @@ _LEGACY_STATISTICS = {
     "error_diagnostics": False,
     "ensemble_diagnostics": False,
     "rank_histogram_perturb": False,
+    "cloud_verification": False,
     "normalized_departures": False,
     "channel_correlations": False,
 }

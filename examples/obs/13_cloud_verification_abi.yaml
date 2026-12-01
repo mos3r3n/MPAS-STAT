@@ -1,0 +1,62 @@
+# =============================================================================
+# 13  Cloud verification of ABI / AHI infrared radiances
+# =============================================================================
+# O−B (and, for hofx_forecast experiments, O−F) of geostationary IR
+# radiances verified by cloud, after NCAR's mpas-jedi-graphics
+# (docs/guide/cloud.md):
+#   - departures in cloud categories (both cloudy, model-only cloud,
+#     obs-only cloud, both clear),
+#   - cloudy/clear contingency scores of the model cloud (POD, FAR, CSI, GSS, ...),
+#   - O−B spread against symmetric cloud impact, with a fitted UFO
+#     ObsErrorModelRamp written to ObsErrorEstimates/sci_ramp_*.yaml.
+#
+#   mpas-stat-obs       13_cloud_verification_abi.yaml
+#   mpas-stat-obs-plot  13_cloud_verification_abi.yaml
+#
+# Needs, next to every obsout_da_abi_g16.h5: geoval_da_abi_g16.nc4 (model
+# cloud fraction) and ydiags_da_abi_g16.nc4 (clear-sky BT), i.e. GeoVaLs and
+# ObsDiagnostics output requested in the MPAS-JEDI run. Look first at
+# <graphic_dir>/abi_g16/cloud/cloud_scores_omb_global.png.
+# =============================================================================
+
+paths:
+  da_dir: /path/to/mpasjedi_runs
+  hofx_dir: /path/to/mpasjedi_runs
+  diag_dir: /path/to/mpasjedi_runs
+  graphic_dir: /path/to/verify_obs/clouds
+
+experiments:
+  names: [exp_control, exp_test]
+  labels: [Control, Test]
+  types: [da, da]
+  outerloop: [2, 2]
+  n_member: [1, 1]
+
+sensors: [abi_g16]
+
+domains:
+  global: [null, null, null, null]
+  Tro: [-20.0, 20.0, -180.0, 180.0]
+
+plot_settings:
+  plot_oma: true
+  apply_domains: [global, Tro]
+  figure_format: png
+  latlon_domain: global
+  write_cloud_tables: true
+
+statistics:
+  cloud_verification: true
+
+cloud:
+  threshold: 0.2              # cloudy = cloud fraction above this (obs and model)
+  sci_width: 2.0              # SCI bin width, K
+  sci_max: 60.0
+  channels: [8, 9, 10, 13]    # channels drawn; the tables have all of them
+  score_channel: 13           # channel whose cloud mask is scored
+  min_count: 20
+
+time_settings:
+  start_time: "2024-09-13 00:00:00"
+  end_time: "2024-09-20 18:00:00"
+  interval: 6
