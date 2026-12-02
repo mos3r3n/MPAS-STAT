@@ -70,6 +70,15 @@ plot_settings:
     statistics: [RMS]
     levels: null                     # e.g. [850, 500, 250]
   write_error_tables: true           # Desroziers CSV + YAML (JEDI filter) under <exp>/VerifyOBS/ObsErrorEstimates
+  write_cloud_tables: true           # ABI/AHI cloud verification CSV + SCI ramp YAML (docs/guide/cloud.md)
+
+# Cloud verification of IR radiances (abi_*, ahi_*), docs/guide/cloud.md
+cloud:
+  threshold: 0.2                     # cloudy = cloud fraction above this, in obs and model
+  sci_width: 2.0                     # symmetric-cloud-impact bin width (K)
+  sci_max: 60.0
+  # channels: [8, 9, 10, 13]         # channels drawn (default); tables have all
+  # score_channel: 13                # channel whose cloud mask is scored
 
 time_settings:
   start_time: "2024-09-13 06:00:00"

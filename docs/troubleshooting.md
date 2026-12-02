@@ -62,6 +62,18 @@ No rank histograms, spread–skill or spread figures
 : These need an ensemble (`n_member > 1`). For a deterministic run they
   are not written or drawn by design (§5.3).
 
+No `cloud/` figures for ABI/AHI, or only the observed-cloud categories
+: Cloud verification needs `statistics.cloud_verification` (default on,
+  off with `method: legacy`) and a sensor registered with `cloud=True`.
+  The joint categories and scores also need `geoval_<app>_<sensor>.nc4`
+  next to the obsout file, and the SCI figure needs
+  `ydiags_<app>_<sensor>.nc4`: request GeoVaLs and ObsDiagnostics output in
+  the MPAS–JEDI run. Re-run the statistics stage after adding them.
+
+`KeyError: channel N not in the file's Channel coordinate`
+: The sensor's configured channels (sensor_config.py) are not all in the
+  file; adjust `variables` for that sensor.
+
 Radiosondes appear only every 12 hours
 : Radiosondes report at 00 and 12 UTC (`cycle_valid_hours`). In O−F, leads
   that are not valid at those hours are empty (§2.7).

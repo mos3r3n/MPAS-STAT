@@ -169,6 +169,10 @@ DEFAULT_CONFIG = {
         # a sensor to a channel list or "all"; default: its configured channels.
         "channel_correlations": True,
         "correlation_channels": {},
+        # Cloud verification of IR radiances (ABI/AHI): cloud categories,
+        # contingency scores and symmetric cloud impact, for O−B and O−F
+        # (mpas_stat.obs.cloud; settings in the top-level ``cloud`` block).
+        "cloud_verification": True,
     },
 }
 
@@ -183,6 +187,7 @@ _LEGACY_STATISTICS = {
     "error_diagnostics": False,
     "ensemble_diagnostics": False,
     "rank_histogram_perturb": False,
+    "cloud_verification": False,
     "normalized_departures": False,
     "channel_correlations": False,
 }
@@ -268,16 +273,39 @@ def get_levels(bin_method: int, bin_width=None, bin_bottom=None, bin_top=None,
     interval = 10.0
     return np.arange(-80.0, 80.0+interval, interval)
 
+# Cloud situations of IR radiances (mpas_stat.obs.cloud): observed (O) and
+# model (M) clear (clr) or cloudy (cld). For cloud-capable sensors each
+# situation becomes an extra domain "<domain>_<situation>" (sensor_domains),
+# so every regular statistic and figure is also produced per situation.
+CLOUD_SITUATIONS = ("OclrMclr", "OcldMclr", "OclrMcld", "OcldMcld")
+
+
+def split_situation(domain: str):
+    """("global", "OclrMclr") for "global_OclrMclr"; (domain, None) otherwise."""
+    base, _, suffix = str(domain).rpartition("_")
+    if base and suffix in CLOUD_SITUATIONS:
+        return base, suffix
+    return str(domain), None
+
+
+def is_latbin_domain(domain: str) -> bool:
+    """Domains with a radiance latitude profile: "global" and its cloud
+    situations (radiance profiles are by latitude, so other domains have none)."""
+    return split_situation(domain)[0] == "global"
+
+
 def profile_key_for_domain(bin_method: int, domain: str) -> str:
     """netCDF/plot profile-key naming, matching MPAS-STAT's own
     vert_pres_profile_<region> / vert_hgt_profile_<region> / lat_bin_profile
     convention (mpas_stat.model.kernels.compute_1d_vert_*_profile,
-    mpas_stat.graphics.io.get_profile_coord)."""
+    mpas_stat.graphics.io.get_profile_coord). Radiance latitude profiles
+    of a cloud situation are lat_bin_profile_<situation>."""
     if bin_method == 1:
         return f"vert_pres_profile_{domain}"
     if bin_method == 2:
         return f"vert_hgt_profile_{domain}"
-    return "lat_bin_profile"  # bin_method == 3, region-independent
+    situation = split_situation(domain)[1]
+    return f"lat_bin_profile_{situation}" if situation else "lat_bin_profile"
 
 def nc_group_name(var: Union[str, int]) -> str:
     """A valid, human-readable netCDF group name for an obs variable/channel."""
@@ -356,6 +384,28 @@ def resolve_domains(config: Dict) -> Dict[str, List]:
     if not domains:
         domains = {"global": [None, None, None, None]}
     return domains
+
+def sensor_domains(config: Dict, diag_obs: str) -> Dict[str, List]:
+    """resolve_domains plus, for a cloud-capable IR sensor with cloud
+    verification on and ``cloud.situations`` (default true), one domain per
+    cloud situation of each domain in ``cloud.situation_domains`` (default
+    ["global"]): "<domain>_OclrMclr", ..._OcldMclr, ..._OclrMcld, ..._OcldMcld,
+    with the same box. The statistics and graphics stages both use it."""
+    from . import cloud
+    domains = resolve_domains(config)
+    if not (resolve_statistics_settings(config).get("cloud_verification")
+            and get_obs_config(diag_obs).cloud):
+        return domains
+    ccfg = cloud.settings_of(config)
+    if not ccfg.get("situations", True):
+        return domains
+    out = dict(domains)
+    for base in ccfg.get("situation_domains") or ["global"]:
+        if base in domains:
+            for sit in CLOUD_SITUATIONS:
+                out[f"{base}_{sit}"] = domains[base]
+    return out
+
 
 def resolve_latlon_bounds(config: Dict) -> Tuple[float, float, float, float]:
     """(lat_min, lat_max, lon_min, lon_max) bounding box for the 2-D lat-lon

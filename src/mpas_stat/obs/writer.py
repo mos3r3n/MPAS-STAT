@@ -8,6 +8,7 @@ from typing import Dict, Tuple
 import netCDF4 as nc4
 import numpy as np
 
+from ..core.ncache import close_all as _close_cached
 from .channel_cov import CHANNEL_COV_KEYS
 from .common import (
     ERROR_DIAG_KEYS,
@@ -20,8 +21,10 @@ from .common import (
     nc_group_name,
     obs_diag_file,
     obs_diag_forecast_file,
+    is_latbin_domain,
     profile_key_for_domain,
 )
+from . import cloud
 from .sensor_config import get_bin_method
 
 # ============================================================================
@@ -47,6 +50,7 @@ def _write_diag_dataset(out_file: str, results: Dict, bin_method: int, diagtypes
         <diagtype>/<var>/1D/<profile_key>/<stat>
         <diagtype>/<var>/2D/lat_lon/<stat>
         <diagtype>/<var>/2D/lat_vert/<stat>   (pressure/height sensors only)
+        <diagtype>/<var>/cloud/<domain>/...    (cloud verification, ABI/AHI)
     """
     var_names = list(results["variables"])
     domains = results["domain_names"]
@@ -55,8 +59,8 @@ def _write_diag_dataset(out_file: str, results: Dict, bin_method: int, diagtypes
     lon_centers = results.get("latlon_lon_centers")
     latvert_lat_centers = results.get("latvert_lat_centers")
     level_units = {1: "hPa", 2: "km", 3: "degrees_north"}[bin_method]
-    global_idx = domains.index("global") if "global" in domains else None
 
+    _close_cached()
     with nc4.Dataset(out_file, "w") as ds:
         ds.createDimension("nLevels", len(levels))
         lev_var = ds.createVariable("Levels", "f4", ("nLevels",))
@@ -103,8 +107,8 @@ def _write_diag_dataset(out_file: str, results: Dict, bin_method: int, diagtypes
                              "the outer edges are counted in the end bins)")
 
         if bin_method == 3:
-            profile_entries = ([("lat_bin_profile", global_idx)]
-                               if global_idx is not None else [])
+            profile_entries = [(profile_key_for_domain(3, d), idom)
+                               for idom, d in enumerate(domains) if is_latbin_domain(d)]
         else:
             profile_entries = [
                 (profile_key_for_domain(bin_method, domain), idom)
@@ -116,6 +120,11 @@ def _write_diag_dataset(out_file: str, results: Dict, bin_method: int, diagtypes
 
             for iv, var in enumerate(var_names):
                 var_grp = diag_grp.createGroup(nc_group_name(var))
+
+                # ---- cloud verification (IR radiances, O−B / O−F) ----
+                if "cloud_cfg" in results:
+                    cloud.write_group(var_grp, results, diagtype, (iexp,) + time_idx, iv,
+                                      domains, results["cloud_cfg"])
 
                 # ---- 0D: domain-averaged scalar stats ----
                 d0 = var_grp.createGroup("0D")

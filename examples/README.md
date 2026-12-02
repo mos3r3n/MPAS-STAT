@@ -31,6 +31,7 @@ and use these files for the figures.
 | `10_single_cycle_manual.yaml` | Compute statistics for one cycle by hand, as each batch job does; shows `experiments.write`. |
 | `11_radar_reflectivity.yaml` | Get radar composite-reflectivity neighbourhood scores (FSS, ETS, …) with METplus. |
 | `12_multi_experiment_sensitivity.yaml` | Compare several experiments against one control (e.g. a localization sweep). |
+| `13_cloud_verification_abi.yaml` | Verify ABI/AHI radiances by cloud: categories, cloud-mask scores, error against cloud impact |
 
 ## Model space (`examples/model/`)
 
