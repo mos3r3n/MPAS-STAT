@@ -319,7 +319,9 @@ channel_covariance/            radiance channel covariances (§5.9)
 
 ABI/AHI files also hold `<diagtype>/channel_<N>/cloud/<domain>/` for O−B
 and O−F: counts and moments per cloud category and per symmetric-cloud-
-impact bin (§2.9).
+impact bin (§2.9). Their domains also include the cloud situations
+(`global_OclrMclr`, …), each with the full set of groups above, and the
+latitude profile per situation (`lat_bin_profile_<situation>`).
 
 `Spread` and `TotalSpread` are written only for ensembles. The error,
 reliability and normalized-departure variables of §5.6–5.8 are added to

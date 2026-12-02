@@ -28,10 +28,10 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-import netCDF4 as nc  # noqa: E402
 import numpy as np  # noqa: E402
 
 from ..core.bootstrap import get_bootstrap_settings  # noqa: E402
+from ..core.ncache import open_nc  # noqa: E402
 from ..core.pooling import (  # noqa: E402
     bootstrap_pool_reduction_ci,
     missing_components,
@@ -101,7 +101,7 @@ def _read_file(path, diagtype, raw_vars, domains, stats, bin_method, sensor):
     out, levels = {}, None
     if not os.path.exists(path):
         return out, levels
-    with nc.Dataset(path, "r") as ds:
+    with open_nc(path) as ds:
         if bin_method in (1, 2) and "Levels" in ds.variables:
             levels = np.asarray(ds.variables["Levels"][:], dtype=np.float64)
         if diagtype not in ds.groups:

@@ -41,6 +41,7 @@ from typing import Dict, Optional
 import netCDF4 as nc
 import numpy as np
 
+from ..core.ncache import close_all as _close_cached
 from ..obs.common import (
     load_config, resolve_diag_base_dir, generate_cycles, generate_forecast_leads,
     resolve_time_settings, lead_valid_time_allowed, radar_composite_diag_file,
@@ -76,6 +77,7 @@ def _write_radar_diag_file(out_file: str, thresholds, radii, result: Dict) -> No
     (see mpas_stat.radar.common.process_one_cycle()'s docstring for why both
     are always written) -- to a single diagnosis netCDF file."""
     os.makedirs(os.path.dirname(out_file), exist_ok=True)
+    _close_cached()
     with nc.Dataset(out_file, "w") as ds:
         ds.createDimension("nThresholds", len(thresholds))
         ds.createDimension("nRadii", len(radii))

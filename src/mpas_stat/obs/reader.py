@@ -441,9 +441,11 @@ def load_observation_data(filename: str, diag_obs: str, diag_var: Union[str, int
                     obs_vector['spread'] *= 1000.
                     obs_vector['totSpread'] *= 1000.
 
-            # Cloud verification (IR radiances, O−B / O−F only): observed and
-            # model cloud fraction and clear-sky BT -- see mpas_stat.obs.cloud.
-            if (bin_method == 3 and outerloop == 0 and settings is not None
+            # Cloud verification (IR radiances): observed and model cloud
+            # fraction and clear-sky BT -- see mpas_stat.obs.cloud. Also read
+            # for O−A, whose cloud situations use the same (background) model
+            # cloud; the category/SCI statistics themselves are O−B / O−F only.
+            if (bin_method == 3 and settings is not None
                     and settings.get("cloud_verification")
                     and get_obs_config(diag_obs).cloud):
                 from . import cloud

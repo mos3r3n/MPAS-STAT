@@ -8,6 +8,8 @@ can run sequentially or across a process pool.
 import traceback
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
+from .ncache import close_all
+
 
 def lead_cfg(cfg, lead_hour):
     """Shallow cfg copy carrying a per-lead filename suffix (e.g. "_f006").
@@ -69,6 +71,7 @@ def run_jobs(jobs, n_workers):
         return
 
     n_workers = min(n_workers, n_jobs)
+    close_all()  # never fork with open HDF5 handles
     print(f"Running {n_jobs} plotting jobs across {n_workers} worker processes...")
     with ProcessPoolExecutor(max_workers=n_workers) as pool:
         futures = {pool.submit(run_job, job): job for job in jobs}

@@ -64,7 +64,12 @@ CLRSKY_BT = "brightness_temperature_assuming_clear_sky"
 MODEL_CLOUD_FRACTION = "cloud_area_fraction_in_atmosphere_layer"
 
 DEFAULTS = {"threshold": 0.2, "sci_max": 60.0, "sci_width": 2.0, "score_channel": None,
-            "min_count": 20, "channels": None}
+            "min_count": 20, "channels": None, "situations": True,
+            "situation_domains": ["global"]}
+
+# cloud situation (common.CLOUD_SITUATIONS) -> joint category
+SITUATION_CATEGORY = {"OclrMclr": "Oclear_Mclear", "OcldMclr": "Ocloud_Mclear",
+                      "OclrMcld": "Oclear_Mcloud", "OcldMcld": "Ocloud_Mcloud"}
 # channels drawn by default: water vapour (8-10) and the clean window (13)
 DEFAULT_FIGURE_CHANNELS = [8, 9, 10, 13]
 
@@ -197,6 +202,18 @@ def category_masks(cfy, cfx, threshold):
     return masks
 
 
+def situation_mask(vec, situation, threshold):
+    """Boolean mask of one cloud situation ("OclrMclr", ...) for a vector
+    with cloud fields; all False when the observed or model cloud
+    fraction is missing."""
+    cfy, cfx = vec.get("cfy"), vec.get("cfx")
+    n = np.asarray(vec["lat"]).size
+    if cfy is None or cfx is None:
+        return np.zeros(n, bool)
+    return category_masks(np.asarray(cfy), np.asarray(cfx), float(threshold))[
+        SITUATION_CATEGORY[situation]]
+
+
 def store(results, tag, idx, iv, vec, qc, cfg):
     """Cloud-category and SCI statistics of one vector and domain."""
     if vec.get("cfy") is None or f"cld_cat_count_{tag}" not in results:
@@ -272,22 +289,51 @@ def write_group(var_grp, results, diagtype, idx, iv, domains, cfg):
 # Graphics stage: pooling, scores, fit
 # --------------------------------------------------------------------------
 
+def _read_cloud_groups(ds):
+    """{diagtype: {var group: {domain: group dict}}} for every cloud group in ``ds``."""
+    out = {}
+    for diagtype, dgrp in ds.groups.items():
+        for var_group, vgrp in dgrp.groups.items():
+            cg = vgrp.groups.get("cloud")
+            if cg is None:
+                continue
+            edges = np.asarray(cg.variables["SCIBinEdges"][:], dtype=np.float64)
+            cats = cg.categories.split()
+            for dom, g in cg.groups.items():
+                d = {name: np.asarray(g.variables[name][:], dtype=np.float64)
+                     for name in NC_NAMES.values() if name in g.variables}
+                d["edges"], d["categories"] = edges, cats
+                out.setdefault(diagtype, {}).setdefault(var_group, {})[dom] = d
+    return out
+
+
+_CACHE = {}
+_CACHE_MAX = 256
+
+
+def _cloud_groups(ncfile):
+    """Cached :func:`_read_cloud_groups` of a file, keyed by path and mtime:
+    opening a statistics file costs far more than reading its cloud groups,
+    and the graphics stage asks for every channel and domain of each file."""
+    try:
+        key = (os.path.abspath(ncfile), os.path.getmtime(ncfile))
+    except OSError:
+        return None
+    if key not in _CACHE:
+        from ..core.ncache import open_nc
+        if len(_CACHE) >= _CACHE_MAX:
+            _CACHE.pop(next(iter(_CACHE)))
+        with open_nc(ncfile) as ds:
+            _CACHE[key] = _read_cloud_groups(ds)
+    return _CACHE[key]
+
+
 def read_group(ncfile, diagtype, var_group, domain):
     """{nc name: array, "edges": SCI edges, "categories": [...]} or None."""
-    import netCDF4 as nc
-    if not os.path.exists(ncfile):
+    groups = _cloud_groups(ncfile)
+    if not groups:
         return None
-    with nc.Dataset(ncfile) as ds:
-        try:
-            cg = ds[diagtype][var_group]["cloud"]
-            g = cg[domain]
-        except (IndexError, KeyError):
-            return None
-        out = {name: np.asarray(g.variables[name][:], dtype=np.float64)
-               for name in NC_NAMES.values() if name in g.variables}
-        out["edges"] = np.asarray(cg.variables["SCIBinEdges"][:], dtype=np.float64)
-        out["categories"] = cg.categories.split()
-    return out
+    return groups.get(diagtype, {}).get(var_group, {}).get(domain)
 
 
 def pool(groups):

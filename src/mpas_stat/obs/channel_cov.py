@@ -14,7 +14,9 @@ symmetrized when the correlation matrix is formed (see correlation_from_cov).
 import h5py
 import numpy as np
 
+from . import cloud
 from .binning import _apply_domain_mask
+from .common import split_situation
 from .matching import observation_keys
 
 __all__ = ["CHANNEL_COV_KEYS", "correlation_channels", "departure_matrix", "pair_rows",
@@ -100,9 +102,18 @@ def store_channel_covariance(results, idx, omb_vecs, oma_vecs, domains):
     lat = np.asarray(omb_vecs[0]["lat"])[ib]
     lon = np.asarray(omb_vecs[0]["lon"])[ib]
     iexp, it = idx
+    v0 = omb_vecs[0]
+    sub = {"lat": lat, "cfy": None, "cfx": None}
+    for key in ("cfy", "cfx"):
+        if v0.get(key) is not None:
+            sub[key] = np.asarray(v0[key])[ib]
+    threshold = (results.get("cloud_cfg") or cloud.DEFAULTS)["threshold"]
     for idom, (name, coords) in enumerate(domains.items()):
-        mask = _apply_domain_mask(np.zeros(ib.size), lat, lon, name, coords)
+        base, situation = split_situation(name)
+        mask = _apply_domain_mask(np.zeros(ib.size), lat, lon, base, coords)
         keep = np.ones(ib.size, bool) if mask is None else (np.asarray(mask) == 0)
+        if situation is not None:      # cloud situation (same cloud for every channel)
+            keep &= cloud.situation_mask(sub, situation, threshold)
         cov = channel_covariance(d_ob[keep], d_oa[keep])
         for _, prefix in CHANNEL_COV_KEYS:
             results[f"{prefix}_omb"][iexp, idom, it] = cov[prefix]

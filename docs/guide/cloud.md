@@ -6,18 +6,22 @@ O−F departures are also verified *by cloud*. The approach follows NCAR's
 conditional verification of ABI brightness temperatures by cloud
 fraction, and its all-sky binning by symmetric cloud impact.
 
-Cloud verification answers three questions:
+Cloud verification answers four questions:
 
 - **Where is the model wrong?** It splits the departures into
   observations where model and observations agree on cloud and those where
   they disagree.
+- **How do the usual statistics look in each cloud situation?** Every
+  regular statistic and figure is also produced for the four situations,
+  next to the all-sky ones.
 - **How good are the model clouds?** It scores model cloud occurrence
   against the observed cloud mask.
 - **What observation error should all-sky DA assume?** It shows how the
   departures grow with cloud impact, and fits a JEDI error model.
 
-O−A is not verified by cloud: the model cloud in the files is the
-background's.
+The category tables, scores and SCI binning cover O−B and O−F. The
+situation statistics also cover O−A; there the situation is set by the
+background cloud, the only model cloud in the files.
 
 ## Inputs
 
@@ -58,6 +62,8 @@ cloud:
   channels: [8, 9, 10, 13]  # channels drawn (default: these, where present); tables have all
   score_channel: 13       # channel whose cloud mask is scored (default 13)
   min_count: 20           # SCI bins with fewer observations are not drawn or fitted
+  situations: true        # regular statistics per cloud situation (see below)
+  situation_domains: [global]  # domains split into situations
 plot_settings:
   write_cloud_tables: true
 ```
@@ -90,6 +96,42 @@ A better model puts more observations in the agreeing categories, and the
 `all` RMS drops with them. For O−F,
 `cloud_categories_lead_omf_<domain>` shows the RMS against lead in the
 `all`, both-cloudy and both-clear categories.
+
+## Statistics by cloud situation
+
+The regular statistics (count, bias, RMS, STD and the rest of §2.3) are
+also computed separately for each cloud situation. The all-sky statistics
+are kept as they are.
+
+| Situation | Observed | Model |
+|---|---|---|
+| `OclrMclr` | clear | clear |
+| `OcldMclr` | cloudy | clear |
+| `OclrMcld` | clear | cloudy |
+| `OcldMcld` | cloudy | cloudy |
+
+Each situation is a domain named `<domain>_<situation>`, for every domain
+in `cloud.situation_domains` (default `[global]`). For example,
+`global_OcldMclr` holds the observations inside `global` that are cloudy
+in the observations and clear in the model. The four situations partition
+their domain: their counts add up to the all-sky count, apart from
+observations without a cloud fraction.
+
+Because they are domains, they reach every output that loops over
+domains:
+
+- time series and statistics tables (`time_series_RMS_global_OclrMclr`);
+- the latitude profile, stored as `lat_bin_profile_<situation>` next to
+  `lat_bin_profile`, with its profile, difference, time–latitude and
+  normalized-departure figures;
+- channel correlation and error-consistency diagnostics;
+- O−F lead-time figures.
+
+Situations apply to cloud-capable sensors only; other sensors in the same
+run keep the plain domain list. Set `cloud.situations: false` to switch
+them off. Each situation adds one domain per channel, so the statistics
+files and the figure count grow by about four times the
+`situation_domains` count.
 
 ## Cloud-mask scores
 
@@ -172,5 +214,8 @@ mpas-jedi-graphics also has:
   cloud-top pressure from a separate ABI product;
 - the asymmetric cloud impact of Minamide and Zhang;
 - PDFs of observed against simulated BT.
+
+Latitude–longitude maps are drawn for all-sky only; they are not split by
+situation.
 
 These can be added on request.

@@ -183,6 +183,43 @@ class TestCloudVerification(unittest.TestCase):
         with nc4.Dataset(path) as ds:
             self.assertNotIn("cloud", ds["oma/channel_13"].groups)
 
+    def test_situation_domains(self):
+        """Every regular statistic also per cloud situation (extra domains
+        global_OclrMclr, ...); the all-sky global statistics are unchanged."""
+        from mpas_stat.obs.common import CLOUD_SITUATIONS, sensor_domains
+        truth, path = self._run()
+        self.assertEqual(list(sensor_domains(self.config, "abi_g16")),
+                         ["global"] + [f"global_{s}" for s in CLOUD_SITUATIONS])
+        ich = CHANNELS.index(13)
+        ok = truth["qc"][:, ich] == 0
+        oc, mc = truth["cfy"] > 0.2, truth["cfx"] > 0.2
+        d = (truth["bt_obs"] - truth["bt_bak"])[:, ich]
+        masks = {"OclrMclr": ~oc & ~mc, "OcldMclr": oc & ~mc,
+                 "OclrMcld": ~oc & mc, "OcldMcld": oc & mc}
+        with nc4.Dataset(path) as ds:
+            g0 = ds["omb/channel_13/0D"]
+            self.assertEqual(int(g0["global/Count"][...]), ok.sum())       # all-sky kept
+            total = 0
+            for sit, m in masks.items():
+                g = g0[f"global_{sit}"]
+                self.assertEqual(int(g["Count"][...]), (ok & m).sum(), sit)
+                self.assertAlmostEqual(float(g["Bias"][...]), d[ok & m].mean(), places=3)
+                total += int(g["Count"][...])
+                # latitude profile per situation
+                prof = ds[f"omb/channel_13/1D/lat_bin_profile_{sit}/Count"][:]
+                self.assertEqual(int(np.nansum(prof)), (ok & m).sum())
+            self.assertEqual(total, ok.sum())                              # a partition
+            # O−A has the situations too (cloud of the background)
+            self.assertGreater(int(ds["oma/channel_13/0D/global_OcldMcld/Count"][...]), 0)
+            self.assertIn("lat_bin_profile", ds["omb/channel_13/1D"].groups)
+
+    def test_situations_off(self):
+        from mpas_stat.obs.common import sensor_domains
+        _, path = self._run("cloud: {situations: false}\n")
+        self.assertEqual(list(sensor_domains(self.config, "abi_g16")), ["global"])
+        with nc4.Dataset(path) as ds:
+            self.assertEqual(list(ds["omb/channel_13/0D"].groups), ["global"])
+
     def test_switch_off_and_legacy(self):
         _, path = self._run("statistics: {cloud_verification: false}\n")
         with nc4.Dataset(path) as ds:

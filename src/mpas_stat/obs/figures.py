@@ -73,8 +73,9 @@ from .common import (
     obs_diag_sensor_has_files,
     profile_key_for_domain,
     resolve_diag_base_dir,
-    resolve_domains,
+    is_latbin_domain,
     resolve_statistics_settings,
+    sensor_domains,
     resolve_time_settings,
 )
 from .cloud_figures import export_cloud_tables, generate_cloud_graphics
@@ -182,7 +183,7 @@ def generate_time_series_graphics(config, diag_obs, graphic_out_dir, diag_base_d
 
     display_vars = display_var_names(diag_obs)
     raw_vars = get_obs_config(diag_obs).variables
-    domains = list(resolve_domains(config).keys())
+    domains = list(sensor_domains(config, diag_obs).keys())
     adjusted_start, end_time, interval = resolve_time_settings(config, diag_obs)
     cycles = generate_cycles(adjusted_start, end_time, interval)
 
@@ -223,7 +224,7 @@ def generate_profile_graphics(config, diag_obs, graphic_out_dir, diag_base_dir):
     bin_method = get_bin_method(diag_obs)
     display_vars = display_var_names(diag_obs)
     raw_vars = get_obs_config(diag_obs).variables
-    domains = list(resolve_domains(config).keys())
+    domains = list(sensor_domains(config, diag_obs).keys())
     adjusted_start, end_time, interval = resolve_time_settings(config, diag_obs)
     cycles = generate_cycles(adjusted_start, end_time, interval)
 
@@ -238,9 +239,9 @@ def generate_profile_graphics(config, diag_obs, graphic_out_dir, diag_base_dir):
     # latitude-binned profile (computed once, using the "global" domain's
     # data), matching the original script's behaviour.
     if bin_method == 3:
-        if "global" not in domains:
+        domain_loop = [d for d in domains if is_latbin_domain(d)]
+        if not domain_loop:
             return []
-        domain_loop = ["global"]
     else:
         domain_loop = domains
 
@@ -323,15 +324,15 @@ def generate_error_consistency_graphics(config, diag_obs, graphic_out_dir, diag_
     bin_method = get_bin_method(diag_obs)
     display_vars = display_var_names(diag_obs)
     raw_vars = get_obs_config(diag_obs).variables
-    domains = list(resolve_domains(config).keys())
+    domains = list(sensor_domains(config, diag_obs).keys())
     adjusted_start, end_time, interval = resolve_time_settings(config, diag_obs)
     cycles = generate_cycles(adjusted_start, end_time, interval)
     coord_label, invert_y = _profile_axis_meta(bin_method)
 
     if bin_method == 3:
-        if "global" not in domains:
+        domain_loop = [d for d in domains if is_latbin_domain(d)]
+        if not domain_loop:
             return []
-        domain_loop = ["global"]
     else:
         domain_loop = domains
 
@@ -376,7 +377,7 @@ def generate_ensemble_graphics(config, diag_obs, graphic_out_dir, diag_base_dir)
     bin_method = get_bin_method(diag_obs)
     display_vars = display_var_names(diag_obs)
     raw_vars = get_obs_config(diag_obs).variables
-    domains = list(resolve_domains(config).keys())
+    domains = list(sensor_domains(config, diag_obs).keys())
     adjusted_start, end_time, interval = resolve_time_settings(config, diag_obs)
     cycles = generate_cycles(adjusted_start, end_time, interval)
     coord_label, _ = _profile_axis_meta(bin_method)
@@ -391,13 +392,13 @@ def generate_ensemble_graphics(config, diag_obs, graphic_out_dir, diag_base_dir)
     jobs = []
     for domain in domain_loop:
         profile_key = None
-        if not diag_obs.startswith("sfc") and (bin_method != 3 or domain == "global"):
+        if not diag_obs.startswith("sfc") and (bin_method != 3 or is_latbin_domain(domain)):
             profile_key = profile_key_for_domain(bin_method, domain)
         rank = {n: collect_obs_rank_histograms(diag_base_dir, n, diag_obs, cycles, display_vars,
                                                raw_vars, domain, profile_key) for n in names}
         if any(rank.values()):
             jobs.append((plot_rank_histogram, (rank, domain, cfg), {}))
-            if domain == "global" and profile_key:
+            if is_latbin_domain(domain) and profile_key:
                 for n in names:
                     jobs.append((plot_rank_histogram_levels,
                                  (rank, n, profile_key, coord_label, cfg), {}))
@@ -427,7 +428,7 @@ def generate_normdep_graphics(config, diag_obs, graphic_out_dir, diag_base_dir):
     bin_method = get_bin_method(diag_obs)
     display_vars = display_var_names(diag_obs)
     raw_vars = get_obs_config(diag_obs).variables
-    domains = list(resolve_domains(config).keys())
+    domains = list(sensor_domains(config, diag_obs).keys())
     adjusted_start, end_time, interval = resolve_time_settings(config, diag_obs)
     cycles = generate_cycles(adjusted_start, end_time, interval)
     coord_label, _ = _profile_axis_meta(bin_method)
@@ -438,7 +439,7 @@ def generate_normdep_graphics(config, diag_obs, graphic_out_dir, diag_base_dir):
     jobs = []
     for domain in domains:
         profile_key = None
-        if not diag_obs.startswith("sfc") and (bin_method != 3 or domain == "global"):
+        if not diag_obs.startswith("sfc") and (bin_method != 3 or is_latbin_domain(domain)):
             profile_key = profile_key_for_domain(bin_method, domain)
         data = {n: collect_obs_normalized_departures(diag_base_dir, n, diag_obs, cycles,
                                                      display_vars, raw_vars, domain, profile_key)
@@ -482,7 +483,7 @@ def generate_channel_correlation_graphics(config, diag_obs, graphic_out_dir, dia
         return []
     cfg = _comparison_graphic_cfg(config, graphic_out_dir, names, labels, colors)
     jobs = []
-    for domain in resolve_domains(config):
+    for domain in sensor_domains(config, diag_obs):
         data = channel_correlation_data(config, diag_obs, diag_base_dir, names, domain)
         if data:
             jobs.append((plot_channel_correlation, (data, diag_obs, domain, cfg), {}))
@@ -543,7 +544,7 @@ def generate_time_level_graphics(config, diag_obs, graphic_out_dir, diag_base_di
     bin_method = get_bin_method(diag_obs)
     display_vars = display_var_names(diag_obs)
     raw_vars = get_obs_config(diag_obs).variables
-    domains = list(resolve_domains(config).keys())
+    domains = list(sensor_domains(config, diag_obs).keys())
     adjusted_start, end_time, interval = resolve_time_settings(config, diag_obs)
     cycles = generate_cycles(adjusted_start, end_time, interval)
     coord_label, invert_y = _profile_axis_meta(bin_method)
@@ -552,9 +553,9 @@ def generate_time_level_graphics(config, diag_obs, graphic_out_dir, diag_base_di
     # exists, same special-casing as generate_profile_graphics -- this
     # makes lev-time effectively a latitude x time Hovmoller for radiances.
     if bin_method == 3:
-        if "global" not in domains:
+        domain_loop = [d for d in domains if is_latbin_domain(d)]
+        if not domain_loop:
             return []
-        domain_loop = ["global"]
     else:
         domain_loop = domains
 
@@ -645,7 +646,7 @@ def generate_forecast_lead_graphics(config, diag_obs, graphic_out_dir, diag_base
 
     display_vars = display_var_names(diag_obs)
     raw_vars = get_obs_config(diag_obs).variables
-    domains = list(resolve_domains(config).keys())
+    domains = list(sensor_domains(config, diag_obs).keys())
     adjusted_start, end_time, interval = resolve_time_settings(config, diag_obs, for_forecast=True)
     cycles = generate_cycles(adjusted_start, end_time, interval)
     leads = generate_forecast_leads(config)
@@ -708,7 +709,7 @@ def generate_forecast_profile_graphics(config, diag_obs, graphic_out_dir, diag_b
     bin_method = get_bin_method(diag_obs)
     display_vars = display_var_names(diag_obs)
     raw_vars = get_obs_config(diag_obs).variables
-    domains = list(resolve_domains(config).keys())
+    domains = list(sensor_domains(config, diag_obs).keys())
     adjusted_start, end_time, interval = resolve_time_settings(config, diag_obs, for_forecast=True)
     cycles = generate_cycles(adjusted_start, end_time, interval)
     leads = generate_forecast_leads(config)
@@ -716,9 +717,9 @@ def generate_forecast_profile_graphics(config, diag_obs, graphic_out_dir, diag_b
     coord_label, invert_y = _profile_axis_meta(bin_method)
 
     if bin_method == 3:
-        if "global" not in domains:
+        domain_loop = [d for d in domains if is_latbin_domain(d)]
+        if not domain_loop:
             return []
-        domain_loop = ["global"]
     else:
         domain_loop = domains
 
@@ -868,7 +869,7 @@ def generate_forecast_time_level_graphics(config, diag_obs, graphic_out_dir, dia
     bin_method = get_bin_method(diag_obs)
     display_vars = display_var_names(diag_obs)
     raw_vars = get_obs_config(diag_obs).variables
-    domains = list(resolve_domains(config).keys())
+    domains = list(sensor_domains(config, diag_obs).keys())
     adjusted_start, end_time, interval = resolve_time_settings(config, diag_obs, for_forecast=True)
     cycles = generate_cycles(adjusted_start, end_time, interval)
     leads = generate_forecast_leads(config)
@@ -876,9 +877,9 @@ def generate_forecast_time_level_graphics(config, diag_obs, graphic_out_dir, dia
     boot = get_bootstrap_settings(config)
 
     if bin_method == 3:
-        if "global" not in domains:
+        domain_loop = [d for d in domains if is_latbin_domain(d)]
+        if not domain_loop:
             return []
-        domain_loop = ["global"]
     else:
         domain_loop = domains
 

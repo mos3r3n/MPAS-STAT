@@ -14,6 +14,7 @@ from typing import Dict, Tuple, Any, Optional
 import netCDF4 as nc4
 import numpy as np
 
+from ..core.ncache import close_all as _close_cached
 from .variables import extract_mpas_variables, extract_mpas_variables_list
 from .config import MPASConfig
 from .kernels import (
@@ -646,6 +647,7 @@ def write_stats_results(results, config: MPASConfig, logger: logging.Logger):
     level_centers = meta["level_centers"]
     nVertLevels = meta["nVertLevels"]
 
+    _close_cached()
     with nc4.Dataset(config.output_file, 'w') as out:
         out.createDimension('nLatBins', len(lat_centers))
         out.createDimension('nLonBins', len(lon_centers))

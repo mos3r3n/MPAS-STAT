@@ -55,6 +55,8 @@ cloud:
   channels: [8, 9, 10, 13]    # channels drawn; the tables have all of them
   score_channel: 13           # channel whose cloud mask is scored
   min_count: 20
+  situations: true          # also compute every regular statistic per cloud situation
+  situation_domains: [global]   # -> global_OclrMclr, global_OcldMclr, global_OclrMcld, global_OcldMcld
 
 time_settings:
   start_time: "2024-09-13 00:00:00"
