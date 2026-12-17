@@ -9,7 +9,8 @@ to the log of the stage that hits them.
 : The graphics stage looked for a statistics file that is not there.
   Compare the path with what the statistics stage wrote: check
   `paths.base_dir`, the experiment names and the cycle range in
-  `time`. A missing cycle is skipped; a missing experiment leaves its
+  `time`. A missing cycle is skipped (comparisons leave it out of both
+  experiments, see {doc}`guide/methods` 5.2); a missing experiment leaves its
   panels empty.
 
 `WARNING: no diagnosis files found for <sensor> under <dir>; run the statistics stage … first. Skipping.`

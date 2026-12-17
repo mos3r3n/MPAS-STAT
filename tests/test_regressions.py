@@ -134,6 +134,30 @@ class TestMissingCycles(unittest.TestCase):
         np.testing.assert_allclose(bootstrap_reduction_ci(ref, exp, n_boot=50)[0], 0.0)
 
 
+class TestMissingCyclesExample(unittest.TestCase):
+    """The documentation figure of examples/model/missing_cycles.py."""
+
+    def setUp(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples" / "model"))
+        self.addCleanup(sys.path.pop, 0)
+        import missing_cycles
+        self.example = missing_cycles
+
+    def test_true_difference_is_recovered(self):
+        result = self.example.differences()
+        for case in ("complete", "by date"):
+            for part in result[case]:                                   # value and both ends of the interval
+                np.testing.assert_allclose(part, self.example.TEST_DIFFERENCE, atol=1e-6)
+        self.assertTrue(np.all(result["by position"][0] < -15.0))       # the error this guards against
+        self.assertTrue(np.all(result["own cycles"] < -15.0))
+
+    def test_figure_is_drawn(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "missing_cycles.png")
+            self.example.plot(path)
+            self.assertGreater(os.path.getsize(path), 10000)
+
+
 class TestRadianceReader(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
