@@ -381,7 +381,7 @@ def _compute_panel_data(entry, ref_samples, iexp, use_rel, stat_name,
 
     if use_rel and iexp > 0:
         exp_samples = entry[ref_key]
-        if ref_samples is None or ref_samples.shape != exp_samples.shape:
+        if ref_samples is None or ref_samples.shape[1:] != exp_samples.shape[1:]:
             return None, None
         if ref_entry is None:
             ref_entry = {ref_key: ref_samples}

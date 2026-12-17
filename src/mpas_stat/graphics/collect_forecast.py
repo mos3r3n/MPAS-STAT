@@ -54,6 +54,7 @@ def collect_forecast_lead_0d(cfg, stat_name):
         for var_name in var_names:
             samples = []
             comp_rows = []
+            used = []        # cycle of each row
             for dt in cycles:
                 row = []
                 crow = []
@@ -77,6 +78,7 @@ def collect_forecast_lead_0d(cfg, stat_name):
                 if any(np.isfinite(v) for v in row):
                     samples.append(row)
                     comp_rows.append(crow)
+                    used.append(dt)
 
             if not samples:
                 _maybe_print_missing(
@@ -92,6 +94,7 @@ def collect_forecast_lead_0d(cfg, stat_name):
                 "data":         mean_data,
                 "samples":      samples,
                 "pool":         pool_arr,
+                "cycles": used,
                 "ci_low":       ci_low,
                 "ci_high":      ci_high,
                 "leads":        np.asarray(leads, dtype=np.float64),
@@ -138,7 +141,7 @@ def collect_forecast_profiles_1d(cfg, profile_key, stat_name, lead_hour):
                         if not _has_expected_ndim(arr, 1):
                             continue
                         all_profiles.append(np.asarray(arr, dtype=np.float64))
-                        pool.add(comps)
+                        pool.add(comps, dt)
                         if coord is None:
                             coord, coord_label, invert_y = get_profile_coord(ds, profile_key)
                     except Exception:
@@ -158,6 +161,7 @@ def collect_forecast_profiles_1d(cfg, profile_key, stat_name, lead_hour):
                 "data":         mean_data,
                 "samples":      samples,
                 "pool":      pool_arr,
+                "cycles": pool.cycles,
                 "ci_low":       ci_low,
                 "ci_high":      ci_high,
                 "coord":        coord,
@@ -200,6 +204,7 @@ def collect_forecast_time_level_2d(cfg, profile_key, stat_name):
             nlev = None
             blocks = []  # one (n_leads, n_levels) block per initialization cycle
             comp_blocks = []
+            used = []        # cycle of each row
 
             for dt in cycles:
                 row = None
@@ -234,6 +239,7 @@ def collect_forecast_time_level_2d(cfg, profile_key, stat_name):
                 if got_any:
                     blocks.append(row)
                     comp_blocks.append(crow)
+                    used.append(dt)
 
             if not blocks or coord is None:
                 _maybe_print_missing(
@@ -253,6 +259,7 @@ def collect_forecast_time_level_2d(cfg, profile_key, stat_name):
                 "data":        mean_data,
                 "samples":     samples,
                 "pool":        pool_arr,
+                "cycles": used,
                 "ci_low":      ci_low,
                 "ci_high":     ci_high,
                 "leads":       np.asarray(leads, dtype=np.float64),
@@ -295,7 +302,7 @@ def collect_forecast_lat_vert_2d(cfg, section_key, stat_name, lead_hour):
                         if not _has_expected_ndim(arr, 2):
                             continue
                         sections.append(np.asarray(arr, dtype=np.float64))
-                        pool.add(comps)
+                        pool.add(comps, dt)
                         if lat is None:
                             lat, vert, vert_label, invert_y = get_lat_vert_coord(ds, section_key)
                     except Exception:
@@ -314,6 +321,7 @@ def collect_forecast_lat_vert_2d(cfg, section_key, stat_name, lead_hour):
                 "data":       mean_data,
                 "samples":    samples,
                 "pool":    pool_arr,
+                "cycles": pool.cycles,
                 "ci_low":     ci_low,
                 "ci_high":    ci_high,
                 "lat":        lat,
@@ -356,7 +364,7 @@ def collect_forecast_lat_lon_2d(cfg, stat_name, lead_hour):
                         if not _has_expected_ndim(arr, 2):
                             continue
                         maps.append(np.asarray(arr, dtype=np.float64))
-                        pool.add(comps)
+                        pool.add(comps, dt)
                         if lat is None:
                             lat = np.asarray(ds["LatBins"][:])
                             lon = np.asarray(ds["LonBins"][:])
@@ -376,6 +384,7 @@ def collect_forecast_lat_lon_2d(cfg, stat_name, lead_hour):
                 "data":      mean_data,
                 "samples":   samples,
                 "pool":   pool_arr,
+                "cycles": pool.cycles,
                 "ci_low":    ci_low,
                 "ci_high":   ci_high,
                 "lat":       lat,
@@ -437,6 +446,7 @@ def collect_forecast_scorecard(cfg, stat_name):
         for exp_name in exp_names:
             rows_by_level = {lvl: [] for lvl in levels}
             comp_rows_by_level = {lvl: [] for lvl in levels}
+            used_by_level = {lvl: [] for lvl in levels}
 
             for dt in cycles:
                 cols_by_level = {lvl: [] for lvl in levels}
@@ -486,6 +496,7 @@ def collect_forecast_scorecard(cfg, stat_name):
                     if any(np.isfinite(v) for v in row):
                         rows_by_level[lvl].append(row)
                         comp_rows_by_level[lvl].append(comps_by_level[lvl])
+                        used_by_level[lvl].append(dt)
 
             for lvl in levels:
                 samples = (np.asarray(rows_by_level[lvl], dtype=np.float64)
@@ -496,6 +507,7 @@ def collect_forecast_scorecard(cfg, stat_name):
                     "leads":   np.asarray(leads, dtype=np.float64),
                     "samples": samples,
                     "pool":    pool_arr,
+                    "cycles":  used_by_level[lvl],
                 })
 
         for lvl in levels:

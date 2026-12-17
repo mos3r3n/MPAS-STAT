@@ -163,7 +163,7 @@ def plot_forecast_lead_0d(ForecastLead, stat_name, cfg):
             # exp_names[0] using bootstrap_reduction_ci.
             if (boot["plot_significance"] and iexp > 0
                     and ref_samples is not None
-                    and entry["samples"].shape == ref_samples.shape):
+                    and entry["samples"].shape[1:] == ref_samples.shape[1:]):
                 _, ci_low, ci_high = entry_reduction_ci(ref_entry, entry, boot)
                 threshold = _relative_ref_threshold(var_name, cfg)
                 ref_mean  = entry_value(ref_entry)

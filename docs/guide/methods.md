@@ -39,6 +39,11 @@ confidence intervals resample whole cycles and re-pool. `mean` restores the
 plain average of per-cycle statistics, in which a cycle with 5 observations
 counts as much as one with 5,000.
 
+Comparisons with the reference experiment (percent differences, significance,
+scorecards) use only the cycles, levels and boxes that **both** experiments have,
+paired by date. A cycle missing from one of them is left out of both. Curves and
+maps of a single experiment use all of its own cycles.
+
 ## 5.3 Ensemble spread
 
 Per grid point or observation, spread is the ensemble standard deviation

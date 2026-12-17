@@ -38,12 +38,23 @@ from .style import (
 
 
 # ---------------------------------------------------------------------------
-def _time_level_panel_data(data, ref_data, show_rel, var_name, cfg):
+def _time_level_panel_data(data, ref_data, show_rel, var_name, cfg, times=None, ref_times=None):
     """Absolute data, or the percent difference 100*(exp-ref)/ref
     (negative = lower than the reference) for comparison panels; None when
-    the reference is missing or has a different shape."""
+    the reference is missing or has a different shape.
+
+    With `times` and `ref_times`, each cycle is compared with the same cycle
+    of the reference (NaN where the reference has none)."""
     if not show_rel:
         return data
+    if (ref_data is not None and times is not None and ref_times is not None
+            and list(times) != list(ref_times) and ref_data.shape[1:] == data.shape[1:]):
+        row = {t: i for i, t in enumerate(ref_times)}
+        aligned = np.full_like(data, np.nan)
+        for i, t in enumerate(times):
+            if t in row:
+                aligned[i] = ref_data[row[t]]
+        ref_data = aligned
     if ref_data is None or ref_data.shape != data.shape:
         return None
     plot_data = np.full_like(data, np.nan)
@@ -136,7 +147,8 @@ def plot_time_level_2d(TimeLev, profile_key, stat_name, cfg):
     ref_exp  = exp_names[0]
 
     for ivar, var_name in enumerate(var_names):
-        ref_data = (TimeLev.get(ref_exp) or {}).get(var_name, {}).get("data")
+        ref_entry = (TimeLev.get(ref_exp) or {}).get(var_name, {})
+        ref_data = ref_entry.get("data")
 
         # Pass 1: every panel's data, so a row can share one colour scale.
         panels = []
@@ -145,7 +157,7 @@ def plot_time_level_2d(TimeLev, profile_key, stat_name, cfg):
             plot_data = None
             if entry is not None:
                 plot_data = _time_level_panel_data(entry["data"], ref_data, use_rel and iexp > 0,
-                                                   var_name, cfg)
+                                                   var_name, cfg, entry.get("times"), ref_entry.get("times"))
             panels.append((iexp, entry, plot_data))
         row_data = {rel: [pd for iexp, e, pd in panels
                           if pd is not None and (use_rel and iexp > 0) == rel]

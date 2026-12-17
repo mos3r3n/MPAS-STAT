@@ -102,7 +102,7 @@ def collect_profiles_1d(cfg, profile_key, stat_name):
                         if not _has_expected_ndim(arr, 1):
                             continue
                         all_profiles.append(np.asarray(arr, dtype=np.float64))
-                        pool.add(comps)
+                        pool.add(comps, dt)
                         if coord is None:
                             coord, coord_label, invert_y = get_profile_coord(ds, profile_key)
                     except Exception:
@@ -121,6 +121,7 @@ def collect_profiles_1d(cfg, profile_key, stat_name):
                 "data":         mean_data,
                 "samples":      samples,
                 "pool":      pool_arr,
+                "cycles": pool.cycles,
                 "ci_low":       ci_low,
                 "ci_high":      ci_high,
                 "coord":        coord,
@@ -212,7 +213,7 @@ def collect_lat_vert_2d(cfg, section_key, stat_name):
                         if not _has_expected_ndim(arr, 2):
                             continue
                         sections.append(np.asarray(arr, dtype=np.float64))
-                        pool.add(comps)
+                        pool.add(comps, dt)
                         if lat is None:
                             lat, vert, vert_label, invert_y = get_lat_vert_coord(ds, section_key)
                     except Exception:
@@ -230,6 +231,7 @@ def collect_lat_vert_2d(cfg, section_key, stat_name):
                 "data":       mean_data,
                 "samples":    samples,
                 "pool":    pool_arr,
+                "cycles": pool.cycles,
                 "ci_low":     ci_low,
                 "ci_high":    ci_high,
                 "lat":        lat,
@@ -271,7 +273,7 @@ def collect_lat_lon_2d(cfg, stat_name):
                         if not _has_expected_ndim(arr, 2):
                             continue
                         maps.append(np.asarray(arr, dtype=np.float64))
-                        pool.add(comps)
+                        pool.add(comps, dt)
                         if lat is None:
                             lat = np.asarray(ds["LatBins"][:])
                             lon = np.asarray(ds["LonBins"][:])
@@ -290,6 +292,7 @@ def collect_lat_lon_2d(cfg, stat_name):
                 "data":    mean_data,
                 "samples": samples,
                 "pool": pool_arr,
+                "cycles": pool.cycles,
                 "ci_low":  ci_low,
                 "ci_high": ci_high,
                 "lat":     lat,
@@ -443,7 +446,7 @@ def collect_lat_lon_slice_2d(cfg, stat_name, section_cfg):
                             field3d, selected_level_index, len(lat), len(lon)
                         ))
                         pool.add(tuple(_slice_3d_lat_lon_field(c, selected_level_index, len(lat), len(lon))
-                                       for c in comps))
+                                       for c in comps), dt)
                     except Exception as e:
                         _maybe_print_missing(cfg, f"WARNING: missing/invalid {path} in {ncfile}: {e}")
 
@@ -459,6 +462,7 @@ def collect_lat_lon_slice_2d(cfg, stat_name, section_cfg):
                 "data": mean_data,
                 "samples": samples,
                 "pool": pool_arr,
+                "cycles": pool.cycles,
                 "ci_low": ci_low,
                 "ci_high": ci_high,
                 "lat": lat,

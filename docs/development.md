@@ -50,7 +50,7 @@ command-line wrappers.
   the functions in `mpas_stat.core.pooling` rather than averaging
   statistics.
 - Paired comparisons align experiments by cycle and on a common sample
-  (`align_pools`); never compare by array position.
+  (`align_entries`); never compare by array position.
 - Missing inputs are reported, not silently skipped; catch only
   `MISSING_DATA_ERRORS` around reads.
 - Labels follow the NCAR mpas-jedi-graphics style: `T (K)`, `rms`,

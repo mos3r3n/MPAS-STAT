@@ -53,12 +53,14 @@ def _gather_stat_arrays(ncfiles, diagtype, display_vars, raw_vars, group_path,
     from the first file that has all of `coord_trigger` (default:
     `coord_vars`).
 
-    Returns ``(coords, per_stat_per_var, hits)``: coords is a list of float64
+    Returns ``(coords, per_stat_per_var, hits, cycles_of)``: coords is a list of float64
     arrays (or None if no file had them), per_stat_per_var[stat][var] is the
     list of gathered float64 arrays in file order, and hits lists the indices
     into `ncfiles` of files that contributed at least one array.
+    cycles_of[stat][var] holds the index of each gathered array's file.
     """
     per_stat_per_var = {stat_disp: {v: [] for v in display_vars} for stat_disp, _ in stat_keys}
+    cycles_of = {stat_disp: {v: [] for v in display_vars} for stat_disp, _ in stat_keys}
     coords = None
     trigger = coord_vars if coord_trigger is None else coord_trigger
     hits = []
@@ -81,10 +83,11 @@ def _gather_stat_arrays(ncfiles, diagtype, display_vars, raw_vars, group_path,
                     if stat_disp in stat_grp.variables:
                         arr = np.asarray(stat_grp.variables[stat_disp][...], dtype=np.float64)
                         per_stat_per_var[stat_disp][var].append(arr)
+                        cycles_of[stat_disp][var].append(ifile)
                         got_any = True
             if got_any:
                 hits.append(ifile)
-    return coords, per_stat_per_var, hits
+    return coords, per_stat_per_var, hits, cycles_of
 
 
 def _obs_pool(per_stat_per_var, stat_disp, var, transpose=None):
@@ -172,7 +175,7 @@ def collect_obs_profiles_1d(diag_base_dir, exp_name, diagtype, diag_obs, cycles,
     (exp, diagtype), read from disk -- entry shape matches what
     mpas_stat.graphics.functions.plot_profiles_1d expects."""
     ncfiles = [obs_diag_file(diag_base_dir, exp_name, diag_obs, c) for c in cycles]
-    coords, per_stat_per_var, _ = _gather_stat_arrays(
+    coords, per_stat_per_var, _, cycles_of = _gather_stat_arrays(
         ncfiles, diagtype, display_vars, raw_vars, ("1D", profile_key), STAT_KEYS, ["Levels"])
 
     result = {stat_disp: {} for stat_disp, _ in STAT_KEYS}
@@ -208,7 +211,7 @@ def collect_obs_lat_lon_2d(diag_base_dir, exp_name, diagtype, diag_obs, cycles,
     (exp, diagtype), read from disk -- entry shape matches what
     mpas_stat.graphics.functions.plot_lat_lon_2d expects."""
     ncfiles = [obs_diag_file(diag_base_dir, exp_name, diag_obs, c) for c in cycles]
-    coords, per_stat_per_var, _ = _gather_stat_arrays(
+    coords, per_stat_per_var, _, cycles_of = _gather_stat_arrays(
         ncfiles, diagtype, display_vars, raw_vars, ("2D", "lat_lon"), STAT_KEYS_2D,
         ["LatBins2D", "LonBins2D"], coord_trigger=["LatBins2D"])
 
@@ -235,6 +238,7 @@ def collect_obs_lat_lon_2d(diag_base_dir, exp_name, diagtype, diag_obs, cycles,
                 # (so it is never actually used for a % difference).
                 "samples": samples,
                 "pool": pool,
+                "cycles": cycles_of[stat_disp][var],
                 "lat": lat,
                 "lon": lon,
             }
@@ -255,7 +259,7 @@ def collect_obs_time_level_2d(diag_base_dir, exp_name, diagtype, diag_obs, cycle
     exactly (each cycle's profile is a single value, so no bootstrap CI is
     computed here -- plot_time_level_2d draws it as-is)."""
     ncfiles = [obs_diag_file(diag_base_dir, exp_name, diag_obs, c) for c in cycles]
-    coords, per_stat_per_var, hits = _gather_stat_arrays(
+    coords, per_stat_per_var, hits, _ = _gather_stat_arrays(
         ncfiles, diagtype, display_vars, raw_vars, ("1D", profile_key), STAT_KEYS, ["Levels"])
     cycle_labels = [datetime_to_cycle(cycles[i]) for i in hits]
 
@@ -301,7 +305,7 @@ def collect_obs_lat_vert_2d(diag_base_dir, exp_name, diagtype, diag_obs, cycles,
     written) -- callers must skip that case; see
     mpas_stat.obs.diag.compute_stats_2d_lat_vert()."""
     ncfiles = [obs_diag_file(diag_base_dir, exp_name, diag_obs, c) for c in cycles]
-    coords, per_stat_per_var, _ = _gather_stat_arrays(
+    coords, per_stat_per_var, _, cycles_of = _gather_stat_arrays(
         ncfiles, diagtype, display_vars, raw_vars, ("2D", "lat_vert"), STAT_KEYS_2D,
         ["LatBins2D", "Levels"])
 
@@ -332,6 +336,7 @@ def collect_obs_lat_vert_2d(diag_base_dir, exp_name, diagtype, diag_obs, cycles,
                 "data":       mean_data,
                 "samples":    samples,
                 "pool":    pool,
+                "cycles": cycles_of[stat_disp][var],
                 "ci_low":     ci_low,
                 "ci_high":    ci_high,
                 "lat":        lat,
@@ -358,6 +363,7 @@ def collect_obs_forecast_lead_0d(diag_base_dir, exp_name, diag_obs, cycles, lead
         gname = nc_group_name(raw)
         samples = []
         comp_rows = []
+        used = []        # cycle of each row
         for cycle_time in cycles:
             row = []
             crow = []
@@ -380,6 +386,7 @@ def collect_obs_forecast_lead_0d(diag_base_dir, exp_name, diag_obs, cycles, lead
             if got_any:
                 samples.append(row)
                 comp_rows.append(crow)
+                used.append(cycle_time)
 
         if not samples:
             continue
@@ -394,6 +401,7 @@ def collect_obs_forecast_lead_0d(diag_base_dir, exp_name, diag_obs, cycles, lead
             "mean_profile": mean_data,
             "samples": samples,
             "pool": pool,
+            "cycles": used,
             "ci_low": ci_low,
             "ci_high": ci_high,
             "leads": np.asarray(leads, dtype=np.float64),
@@ -423,7 +431,7 @@ def collect_obs_forecast_profiles_1d(diag_base_dir, exp_name, diag_obs, cycles, 
     what plot_profiles_1d expects (same as collect_obs_profiles_1d's, plus
     a bootstrap ci_low/ci_high and a lead_hour tag)."""
     ncfiles = [obs_diag_forecast_file(diag_base_dir, exp_name, diag_obs, c, lead) for c in cycles]
-    coords, per_stat_per_var, _ = _gather_stat_arrays(
+    coords, per_stat_per_var, _, cycles_of = _gather_stat_arrays(
         ncfiles, "omf", display_vars, raw_vars, ("1D", profile_key), STAT_KEYS, ["Levels"])
 
     result = {stat_disp: {} for stat_disp, _ in STAT_KEYS}
@@ -447,6 +455,7 @@ def collect_obs_forecast_profiles_1d(diag_base_dir, exp_name, diag_obs, cycles, 
                 "data":         mean_profile,
                 "samples":      samples,
                 "pool":      pool,
+                "cycles": cycles_of[stat_disp][var],
                 "ci_low":       ci_low,
                 "ci_high":      ci_high,
                 "coord":        coord,
@@ -466,7 +475,7 @@ def collect_obs_forecast_lat_lon_2d(diag_base_dir, exp_name, diag_obs, cycles, l
     collect_obs_lat_lon_2d's, plus bootstrap ci_low/ci_high and a
     lead_hour tag)."""
     ncfiles = [obs_diag_forecast_file(diag_base_dir, exp_name, diag_obs, c, lead) for c in cycles]
-    coords, per_stat_per_var, _ = _gather_stat_arrays(
+    coords, per_stat_per_var, _, cycles_of = _gather_stat_arrays(
         ncfiles, "omf", display_vars, raw_vars, ("2D", "lat_lon"), STAT_KEYS_2D,
         ["LatBins2D", "LonBins2D"], coord_trigger=["LatBins2D"])
 
@@ -490,6 +499,7 @@ def collect_obs_forecast_lat_lon_2d(diag_base_dir, exp_name, diag_obs, cycles, l
                 "data":      mean_data,
                 "samples":   samples,
                 "pool":   pool,
+                "cycles": cycles_of[stat_disp][var],
                 "ci_low":    ci_low,
                 "ci_high":   ci_high,
                 "lat":       lat,
@@ -510,7 +520,7 @@ def collect_obs_forecast_lat_vert_2d(diag_base_dir, exp_name, diag_obs, cycles, 
     a lead_hour tag). Not meaningful for radiances (bin_method LATITUDE, no
     2D/lat_vert group written) -- callers must skip that case."""
     ncfiles = [obs_diag_forecast_file(diag_base_dir, exp_name, diag_obs, c, lead) for c in cycles]
-    coords, per_stat_per_var, _ = _gather_stat_arrays(
+    coords, per_stat_per_var, _, cycles_of = _gather_stat_arrays(
         ncfiles, "omf", display_vars, raw_vars, ("2D", "lat_vert"), STAT_KEYS_2D,
         ["LatBins2D", "Levels"])
 
@@ -538,6 +548,7 @@ def collect_obs_forecast_lat_vert_2d(diag_base_dir, exp_name, diag_obs, cycles, 
                 "data":       mean_data,
                 "samples":    samples,
                 "pool":    pool,
+                "cycles": cycles_of[stat_disp][var],
                 "ci_low":     ci_low,
                 "ci_high":    ci_high,
                 "lat":        lat,
@@ -569,6 +580,7 @@ def collect_obs_forecast_time_level_2d(diag_base_dir, exp_name, diag_obs, cycles
         nlev = None
         blocks = []  # one (n_leads, n_levels) block per initialization cycle
         comp_blocks = []
+        used = []        # cycle of each row
 
         for cycle_time in cycles:
             row = None
@@ -605,6 +617,7 @@ def collect_obs_forecast_time_level_2d(diag_base_dir, exp_name, diag_obs, cycles
             if got_any:
                 blocks.append(row)
                 comp_blocks.append(crow)
+                used.append(cycle_time)
 
         if not blocks or coord is None:
             continue
@@ -624,6 +637,7 @@ def collect_obs_forecast_time_level_2d(diag_base_dir, exp_name, diag_obs, cycles
             "data":        mean_data,
             "samples":     samples,
             "pool":        pool,
+            "cycles": used,
             "ci_low":      ci_low,
             "ci_high":     ci_high,
             "leads":       np.asarray(leads, dtype=np.float64),
@@ -642,7 +656,7 @@ def _error_diag_entries(ncfiles, display_vars, raw_vars, group_path, coord_vars,
     coordinates."""
     names = [k for k, _ in ERROR_DIAG_KEYS] + ["RMS", "TotalSpread", "Count", "Bias"]
     keys = [(n, n) for n in names]
-    coords, per_stat_per_var, _ = _gather_stat_arrays(
+    coords, per_stat_per_var, _, cycles_of = _gather_stat_arrays(
         ncfiles, "omb", display_vars, raw_vars, group_path, keys, coord_vars)
 
     def value(name, var):

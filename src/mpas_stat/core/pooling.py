@@ -128,9 +128,11 @@ class PoolBuilder:
     def __init__(self, stat_name):
         self.kind = stat_kind(stat_name)
         self.w, self.m1, self.m2 = [], [], []
+        self.cycles = []        # label of each sample, for align_entries()
 
-    def add(self, comps):
+    def add(self, comps, cycle=None):
         _, w, m1, m2 = comps
+        self.cycles.append(cycle)
         self.w.append(w)
         self.m1.append(m1)
         self.m2.append(m2)
@@ -206,12 +208,51 @@ def _reduction(ref, exp):
     return red
 
 
+def _common_pools(ref_pool, exp_pool):
+    """The two pools with zero weight (and NaN moments) wherever either of
+    them has no data, so that both are pooled over one sample of cycles."""
+    if ref_pool["w"].shape != exp_pool["w"].shape:
+        raise ValueError(f"Pools of different cycles or shapes cannot be paired: "
+                         f"{ref_pool['w'].shape} and {exp_pool['w'].shape} (see align_entries)")
+    both = (ref_pool["w"] > 0) & (exp_pool["w"] > 0)
+    if np.array_equal(both, ref_pool["w"] > 0) and np.array_equal(both, exp_pool["w"] > 0):
+        return ref_pool, exp_pool
+    return tuple({"kind": p["kind"], "w": np.where(both, p["w"], 0.0),
+                  "m1": np.where(both, p["m1"], np.nan), "m2": np.where(both, p["m2"], np.nan)}
+                 for p in (ref_pool, exp_pool))
+
+
+def align_entries(ref_entry, exp_entry, key="samples"):
+    """Both entries restricted to the cycles they have in common.
+
+    Collectors skip missing files, so row i of two experiments can belong to
+    different cycles. Entries list their cycles in ``entry["cycles"]``;
+    entries without it must already be aligned."""
+    ref_cycles, exp_cycles = ref_entry.get("cycles"), exp_entry.get("cycles")
+    if ref_cycles is None or exp_cycles is None or list(ref_cycles) == list(exp_cycles):
+        return ref_entry, exp_entry
+    common = set(ref_cycles) & set(exp_cycles)
+
+    def pick(entry, cycles):
+        rows = [i for i, c in enumerate(cycles) if c in common]
+        out = dict(entry, cycles=[cycles[i] for i in rows])
+        if entry.get(key) is not None:
+            out[key] = np.asarray(entry[key])[rows]
+        if entry.get("pool") is not None:
+            out["pool"] = {k: (v if k == "kind" else v[rows]) for k, v in entry["pool"].items()}
+        return out
+
+    return pick(ref_entry, list(ref_cycles)), pick(exp_entry, list(exp_cycles))
+
+
 def bootstrap_pool_reduction_ci(ref_pool, exp_pool, n_boot=1000, ci=95, seed=0):
     """Percent reduction 100*(ref-exp)/ref of pooled values, with a paired
-    bootstrap CI over cycles (same resampled cycles for both)."""
-    ntime = min(ref_pool["w"].shape[0], exp_pool["w"].shape[0])
-    ref_pool = {k: (v[:ntime] if k != "kind" else v) for k, v in ref_pool.items()}
-    exp_pool = {k: (v[:ntime] if k != "kind" else v) for k, v in exp_pool.items()}
+    bootstrap CI over cycles (same resampled cycles for both).
+
+    Row i of both pools must be the same cycle (see align_entries). Values
+    present in only one of them are left out of both."""
+    ref_pool, exp_pool = _common_pools(ref_pool, exp_pool)
+    ntime = ref_pool["w"].shape[0]
     reduction = _reduction(pooled_value(ref_pool), pooled_value(exp_pool))
     if ntime < 2:
         nan = np.full_like(reduction, np.nan)
@@ -239,7 +280,12 @@ def aggregate(samples, pool, boot):
 
 
 def entry_reduction_ci(ref_entry, exp_entry, boot, key="samples"):
-    """Percent reduction of exp vs ref entry, with bootstrap CI."""
+    """Percent reduction of exp vs ref entry over their common cycles, with
+    bootstrap CI. NaN if they have no cycle in common."""
+    ref_entry, exp_entry = align_entries(ref_entry, exp_entry, key)
+    if ref_entry.get("cycles") is not None and not len(ref_entry["cycles"]):
+        nan = np.full(np.shape(ref_entry[key])[1:], np.nan)
+        return nan, nan, nan
     if ref_entry.get("pool") is not None and exp_entry.get("pool") is not None:
         return bootstrap_pool_reduction_ci(ref_entry["pool"], exp_entry["pool"],
                                            n_boot=boot["n_boot"], ci=boot["ci"], seed=boot["seed"])

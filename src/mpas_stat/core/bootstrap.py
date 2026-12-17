@@ -70,13 +70,20 @@ def bootstrap_mean_ci(samples, n_boot=1000, ci=95, seed=0):
 
 def bootstrap_reduction_ci(ref_samples, exp_samples, n_boot=1000, ci=95, seed=0):
     """Bootstrap CI for percent reduction = 100 * (ref - exp) / ref.
-    Positive values indicate improvement."""
+    Positive values indicate improvement.
+
+    Row i of both must be the same cycle; values missing from one of them are
+    left out of both."""
     ref_samples = np.asarray(ref_samples, dtype=np.float64)
     exp_samples = np.asarray(exp_samples, dtype=np.float64)
 
-    ntime       = min(ref_samples.shape[0], exp_samples.shape[0])
-    ref_samples = ref_samples[:ntime, ...]
-    exp_samples = exp_samples[:ntime, ...]
+    if ref_samples.shape != exp_samples.shape:
+        raise ValueError(f"Samples of different cycles or shapes cannot be paired: "
+                         f"{ref_samples.shape} and {exp_samples.shape}")
+    ntime       = ref_samples.shape[0]
+    both        = np.isfinite(ref_samples) & np.isfinite(exp_samples)
+    ref_samples = np.where(both, ref_samples, np.nan)
+    exp_samples = np.where(both, exp_samples, np.nan)
 
     def _reduction(ref, exp):
         red   = np.full_like(ref, np.nan, dtype=np.float64)
