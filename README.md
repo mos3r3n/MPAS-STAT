@@ -27,6 +27,12 @@ An optional radar composite-reflectivity product lives in
 and is documented in [`docs/guide/radar.md`](docs/guide/radar.md); the original all-Python standalone
 script is kept under `legacy/` for reference.
 
+`mpas-stat-preempt` makes **preemptive forecasts**: it updates an existing
+ensemble forecast with observations that arrived after it started, using the
+ensemble-DA HofX and no model run, and writes MPAS files that the
+model-space pipeline verifies as one more experiment. See
+[`docs/guide/preempt.md`](docs/guide/preempt.md).
+
 <p align="center">
   <img src="docs/gallery/obs_profile_diff.png" width="24%" alt="O-B rms percent difference profile">
   <img src="docs/gallery/obs_lat_lon.png" width="24%" alt="O-B rms map">
@@ -63,7 +69,7 @@ pip install -e .
 
 The package uses a `src/` layout. After installation, the commands
 `mpas-stat-model`, `mpas-stat-graphics`, `mpas-stat-obs`,
-`mpas-stat-obs-plot`, `mpas-stat-radar`, and `mpas-stat-radar-plot` are
+`mpas-stat-obs-plot`, `mpas-stat-preempt`, `mpas-stat-radar`, and `mpas-stat-radar-plot` are
 available. You can also run any stage without installing:
 
 ```bash
@@ -197,6 +203,7 @@ MPAS-STAT/
 │   │   ├── collect.py, experiments.py, figures.py                   # graphics stage
 │   │   ├── diag.py, plot.py          # stage entry points (facades)
 │   │   └── common.py, sensor_config.py
+│   ├── preempt/                      # preemptive ensemble forecasts
 │   ├── radar/                        # optional radar product
 │   └── cli/                          # command-line entry points
 ├── docs/                           # Sphinx documentation (guide/, api/, conf.py)
@@ -232,6 +239,7 @@ The guide pages are plain Markdown and also read well on GitHub:
 [model space](docs/guide/model_space.md) ·
 [observation space](docs/guide/obs_space.md) ·
 [radar](docs/guide/radar.md) ·
+[preemptive forecasts](docs/guide/preempt.md) ·
 [conventions](docs/guide/conventions.md) ·
 [statistical methods](docs/guide/methods.md).
 

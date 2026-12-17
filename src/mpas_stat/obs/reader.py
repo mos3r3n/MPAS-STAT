@@ -283,7 +283,9 @@ def load_observation_data(filename: str, diag_obs: str, diag_var: Union[str, int
     additionally passes only for HofX-derived innovations; spread uses ddof 0.
 
     Returns a dict (lat, lon, hgt, pres, time, innov, qc, spread, totSpread,
-    obserr -- the assumed observation error, weighted method only),
+    obserr -- the assumed observation error, weighted method only;
+    members -- the (nmember, nobs) HofX values, only with
+    settings["return_members"]),
     or None if the file cannot be read. ``time`` is MetaData/dateTime when
     present (used to match observations across files), else None.
     """
@@ -303,6 +305,7 @@ def load_observation_data(filename: str, diag_obs: str, diag_var: Union[str, int
         'totSpread': None,
         'obserr': None,
         'rank': None,
+        'members': None,
     }
 
     try:
@@ -378,6 +381,8 @@ def load_observation_data(filename: str, diag_obs: str, diag_var: Union[str, int
                     hofx = read(f'hofx0_{iens+1}')
                     hofx_ens.append(np.where(_hofx_fill_mask(hofx), np.nan, hofx))
                 hofx_ens = np.stack(hofx_ens, axis=0)
+                if settings is not None and settings.get("return_members"):
+                    obs_vector['members'] = np.asarray(hofx_ens, dtype=np.float64)
                 obs_vector['spread'] = _ensemble_spread(hofx_ens, spread_ddof, spread_correction)
                 # total spread
                 obserr = read('ObsError')
@@ -425,6 +430,8 @@ def load_observation_data(filename: str, diag_obs: str, diag_var: Union[str, int
                 if nmember > 1:
                     obs_vector['spread'] *= 1000.
                     obs_vector['totSpread'] *= 1000.
+                    if obs_vector['members'] is not None:
+                        obs_vector['members'] = obs_vector['members'] * 1000.
 
             return obs_vector
 

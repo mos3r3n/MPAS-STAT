@@ -10,6 +10,10 @@ MPAS-STAT verifies MPAS–JEDI forecasts and analyses in two ways.
 | Statistics file | `mpasstat.<date>.nc` | `obsstat_<obs>.<date>.nc` |
 | Extended forecasts | ✓ | ✓ (O−F) |
 
+Ensemble forecasts can also be updated with later observations, without
+running the model, and verified like any other experiment (§6,
+{doc}`preempt`).
+
 An optional radar composite-reflectivity product (§2.6) scores
 reflectivity forecasts with neighbourhood and categorical scores from MET.
 

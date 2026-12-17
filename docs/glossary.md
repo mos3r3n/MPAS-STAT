@@ -17,6 +17,11 @@ O−F (OMF)
 H(x), HofX
   The model state mapped to an observation: the simulated observation.
 
+Preemptive forecast
+  An existing ensemble forecast updated with observations that arrived
+  after it started, through ensemble covariances and without a model run
+  (§6).
+
 Reference experiment
   The first entry of `experiments.names`. Every comparison figure shows
   the other experiments relative to it (§3.2).

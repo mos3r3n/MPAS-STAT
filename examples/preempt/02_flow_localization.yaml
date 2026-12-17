@@ -1,0 +1,36 @@
+# Preemptive forecast with flow-dependent localization, otherwise as 01.
+#
+# The 00Z ensemble forecast, valid 18Z (f018), is updated with the 06Z
+# observations: no model run, and ready long before a new forecast from 06Z.
+#
+# Run:
+#   mpas-stat-preempt examples/preempt/02_flow_localization.yaml
+# Then verify the two ensembles with mpas-stat-model
+# (examples/model/03_stats_input_ensemble.yaml) and compare them as two
+# experiments. scripts/run_preempt_fcst.ksh loops over cycles and leads.
+# Look first at: preempt_obs_fit.csv (O-F must drop, spread must shrink).
+
+forecast_file: /path/to/exp_letkf/ExtendedFC/2024091700/mem{:03d}/mpasout.2024-09-17_18.00.00.nc
+output_file: /path/to/exp_letkf_preempt_flow/ExtendedFC/2024091700/mem{:03d}/mpasout.2024-09-17_18.00.00.nc
+grid_file: /path/to/ExternalAnalyses/2024091700/mesh.init.2024-09-17_00.00.00.nc
+n_member: 30
+
+# First cycle after the forecast started: its hofx0_<i> come from the first
+# 6 h of these same members.
+obs_files:
+  - /path/to/exp_letkf/CyclingDA/2024091706/dbOut/obsout_da_{obs}.h5
+
+sensors:
+  sondes: {}
+  aircraft: {}
+  satwind: {}
+  sfc: {}
+
+localization: flow                 # flow-dependent: Brook, Bishop and Protat (2026)
+smoothing_km: 100.0
+influence: 1.0
+
+hours_after_obs: 12
+
+obs_summary_file: /path/to/exp_letkf_preempt_flow/ExtendedFC/2024091700/preempt_obs_fit.csv
+n_processes: 4

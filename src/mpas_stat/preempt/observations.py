@@ -1,0 +1,109 @@
+"""Observations and member HofX for the preemptive update, read from the
+ensemble-DA ``obsout`` files with the same reader and QC as the
+observation-space statistics."""
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from ..obs.common import resolve_statistics_settings
+from ..obs.reader import _HOFX_IS_INNOVATION, _resolve_h5_path, load_observation_data
+from ..obs.sensor_config import LATITUDE, get_obs_config, source_obs_name
+
+
+@dataclass
+class ObsVector:
+    """Quality-controlled observations, all sensors and variables together."""
+
+    lat: np.ndarray
+    lon: np.ndarray
+    lnp: np.ndarray             # ln(pressure in hPa); NaN = no vertical position (radiances)
+    departure: np.ndarray       # observation minus ensemble-mean HofX
+    error: np.ndarray           # observation-error standard deviation
+    hofx_pert: np.ndarray       # (nobs, N)
+    h_cutoff: np.ndarray        # km
+    v_cutoff: np.ndarray        # ln(pressure)
+    source: np.ndarray          # index into names
+    names: list                 # "<sensor>:<variable>"
+
+
+def standard_pressure(height_km):
+    """Pressure (hPa) in the standard atmosphere, isothermal above 11 km."""
+    z = np.asarray(height_km, dtype=np.float64) * 1000.0
+    with np.errstate(invalid="ignore", over="ignore"):
+        return np.where(z < 11000.0,
+                        1013.25 * np.maximum(1.0 - 2.25577e-5 * z, 0.0) ** 5.25588,
+                        226.32 * np.exp(-(z - 11000.0) / 6341.62))
+
+
+def _ln_pressure(data, n_obs):
+    """ln(pressure) from the pressure, else the height, of each observation."""
+    pres = np.full(n_obs, np.nan)
+    if data["pres"] is not None:
+        value = np.asarray(data["pres"], dtype=np.float64)
+        pres = np.where((value > 0.0) & (value < 2000.0), value, np.nan)
+    if data["hgt"] is not None:
+        height = np.asarray(data["hgt"], dtype=np.float64)
+        height = np.where(np.abs(height) < 100.0, height, np.nan)
+        pres = np.where(np.isfinite(pres), pres, standard_pressure(height))
+    return np.log(pres)
+
+
+def load_observations(config, logger) -> ObsVector:
+    """Read every configured sensor from every file in ``obs_files``."""
+    settings = dict(resolve_statistics_settings({}), return_members=True, ensemble_diagnostics=False)
+    parts = {key: [] for key in ("lat", "lon", "lnp", "departure", "error", "hofx_pert",
+                                 "h_cutoff", "v_cutoff", "source")}
+    names = []
+    for template in config.obs_files:
+        for sensor, options in config.sensor_options().items():
+            sensor_config = get_obs_config(sensor)
+            variables = options.get("variables") or sensor_config.variables
+            if set(variables) & set(_HOFX_IS_INNOVATION):
+                raise ValueError(f"{sensor}: GNSS-RO is not supported, because its HofX groups hold "
+                                 "the innovation in percent instead of the observation equivalent")
+            path = _resolve_h5_path(template.replace("{obs}", source_obs_name(sensor)))
+            if path is None:
+                logger.warning(f"No file for {sensor}: {template}")
+                continue
+            for variable in variables:
+                name = f"{sensor}:{variable}"
+                data = load_observation_data(path, sensor, variable, sensor_config.bin_method, 0,
+                                             config.n_member, settings)
+                if data is None or data["innov"] is None or data["obserr"] is None:
+                    logger.warning(f"{name} skipped: no usable innovation, error or members in {path}")
+                    continue
+                members = data["members"]
+                qc = np.zeros(members.shape[1]) if data["qc"] is None else data["qc"]
+                lnp = (np.full(members.shape[1], np.nan) if sensor_config.bin_method == LATITUDE
+                       else _ln_pressure(data, members.shape[1]))
+                v_cutoff = options.get("vertical_cutoff_lnp", config.vertical_cutoff_lnp)
+                departure = np.asarray(data["innov"], dtype=np.float64)
+                good = ((qc == 0) & np.all(np.isfinite(members), axis=0)
+                        & np.isfinite(departure) & (np.abs(departure) < 1.0e30)
+                        & np.isfinite(data["obserr"]))
+                if sensor_config.bin_method != LATITUDE and v_cutoff:
+                    lost = int(np.sum(good & ~np.isfinite(lnp)))
+                    if lost:
+                        logger.warning(f"{name}: {lost} observations without pressure or height dropped")
+                    good &= np.isfinite(lnp)
+                count = int(good.sum())
+                logger.info(f"{name}: {count} of {good.size} observations used")
+                if not count:
+                    continue
+                if name not in names:
+                    names.append(name)
+                members = members[:, good]
+                for key, value in (
+                    ("lat", data["lat"][good]), ("lon", data["lon"][good]), ("lnp", lnp[good]),
+                    ("departure", departure[good]), ("error", data["obserr"][good]),
+                    ("hofx_pert", (members - members.mean(axis=0)).T),
+                    ("h_cutoff", np.full(count, float(options.get("horizontal_cutoff_km",
+                                                                  config.horizontal_cutoff_km)))),
+                    ("v_cutoff", np.full(count, float(v_cutoff))),
+                    ("source", np.full(count, names.index(name))),
+                ):
+                    parts[key].append(np.asarray(value))
+    if not names:
+        raise RuntimeError("No usable observations: check obs_files, sensors and n_member")
+    return ObsVector(names=names, **{key: np.concatenate(value) for key, value in parts.items()})
