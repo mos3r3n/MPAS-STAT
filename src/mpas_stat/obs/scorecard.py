@@ -84,9 +84,13 @@ def scorecard_settings(config):
         raw = {}
     out = dict(_DEFAULTS)
     out.update(raw)
-    bad = [s for s in out["statistics"] if stat_kind(s) not in ("rms", "std")]
+    # Only positively oriented error measures (lower = better) make sense as
+    # a % difference: RMS-like statistics, STD and the ensemble CRPS.
+    bad = [s for s in out["statistics"]
+           if stat_kind(s) not in ("rms", "std") and str(s).lower() != "crps"]
     if bad:
-        raise ValueError(f"plot_settings.scorecard.statistics supports RMS and STD, got {bad}")
+        raise ValueError("plot_settings.scorecard.statistics supports RMS, STD, "
+                         f"MemberRMS and CRPS, got {bad}")
     return out
 
 

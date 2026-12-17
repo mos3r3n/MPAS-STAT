@@ -46,6 +46,7 @@ from .plots_normdep import (
 from .plots_ensemble import (
     plot_rank_histogram,
     plot_rank_histogram_levels,
+    plot_ensemble_budget,
     plot_spread_skill,
 )
 from .plots_2d import (
@@ -80,6 +81,7 @@ __all__ = [
     "plot_normdep_profile",
     "plot_rank_histogram",
     "plot_rank_histogram_levels",
+    "plot_ensemble_budget",
     "plot_spread_skill",
     "apply_pub_style",
     "auto_layout",

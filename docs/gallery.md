@@ -27,7 +27,7 @@ the small regional case from the test suite.
 |:---:|:---:|:---:|
 | [![](gallery/obs_error_consistency.png)](guide/methods.md#56-observation-and-background-error-consistency) | [![](gallery/obs_normdep_hist.png)](guide/methods.md#58-normalized-departures) | [![](gallery/obs_channel_corr.png)](guide/methods.md#59-inter-channel-observation-error-correlations-radiances) |
 | Desroziers error consistency | Normalized departures | Channel error correlations |
-| [![](gallery/obs_rank_histogram.png)](guide/methods.md#57-ensemble-reliability-rank-histograms-and-spread-skill) | [![](gallery/obs_spread_skill.png)](guide/methods.md#57-ensemble-reliability-rank-histograms-and-spread-skill) | [![](gallery/obs_normdep_profile.png)](guide/methods.md#58-normalized-departures) |
+| [![](gallery/obs_rank_histogram.png)](guide/methods.md#57-ensemble-reliability-rank-histograms-spread-skill-and-crps) | [![](gallery/obs_spread_skill.png)](guide/methods.md#57-ensemble-reliability-rank-histograms-spread-skill-and-crps) | [![](gallery/obs_normdep_profile.png)](guide/methods.md#58-normalized-departures) |
 | Rank histograms | Spread–skill | Normalized-departure profiles |
 
 ## Model space

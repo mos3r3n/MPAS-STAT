@@ -228,6 +228,52 @@ def _observation_rank(members: np.ndarray, obs_value, innov, obserr,
     return np.where(ok, rank, np.nan)
 
 
+def _observed_value(obs_value, innov, members):
+    """The observation y: ObsValue when available, else innov + member mean;
+    NaN where missing or fill."""
+    if obs_value is not None:
+        y = np.asarray(obs_value, dtype=np.float64)
+        return np.where(np.abs(y) < 1.0e30, y, np.nan)
+    if innov is None:
+        return None
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        return np.asarray(innov, dtype=np.float64) + np.nanmean(members, axis=0)
+
+
+def ensemble_crps(members: np.ndarray, y: np.ndarray, fair: bool = True) -> np.ndarray:
+    """Per-observation CRPS of an ensemble (members on axis 0) against y.
+
+    ``CRPS = mean_i abs(x_i - y) - sum_ij abs(x_i - x_j) / (2 M^2)`` (standard),
+    with ``2 M (M - 1)`` in place of ``2 M^2`` for the fair CRPS (Ferro 2014,
+    QJRMS 140, 1917-1923), which does not penalise a small ensemble for
+    its size. The pair sum is computed from the sorted members:
+    ``sum_ij abs(x_i - x_j) = 2 sum_k (2k - M - 1) x_(k)``, k = 1..M.
+    NaN members are ignored (M counts the valid ones); NaN where fewer
+    than two members, or y, are valid."""
+    x = np.asarray(members, dtype=np.float64)
+    y = np.asarray(y, dtype=np.float64)
+    m = np.sum(np.isfinite(x), axis=0).astype(np.float64)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        skill = np.nansum(np.abs(x - y[None, :]), axis=0) / m
+        xs = np.sort(x, axis=0)                      # NaN sorted last
+        k = np.arange(1, x.shape[0] + 1, dtype=np.float64)[:, None]
+        weight = 2.0 * k - m[None, :] - 1.0
+        pairs = 2.0 * np.nansum(np.where(k <= m[None, :], weight * xs, 0.0), axis=0)
+        denom = 2.0 * m * (m - 1.0) if fair else 2.0 * m * m
+        crps = skill - pairs / denom
+    return np.where((m >= 2) & np.isfinite(y), crps, np.nan)
+
+
+def member_rms(members: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """Per-observation sqrt(mean_i (y - x_i)^2) over the valid members."""
+    x = np.asarray(members, dtype=np.float64)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        out = np.sqrt(np.nanmean((x - np.asarray(y, dtype=np.float64)[None, :]) ** 2, axis=0))
+    return np.where(np.isfinite(y), out, np.nan)
+
+
 def _ensemble_spread(members: np.ndarray, ddof: int, finite_correction: bool) -> np.ndarray:
     """Per-observation ensemble spread over axis 0 (NaN members ignored):
     sqrt of the variance with ``ddof``, times (N+1)/N when
@@ -303,6 +349,8 @@ def load_observation_data(filename: str, diag_obs: str, diag_var: Union[str, int
         'totSpread': None,
         'obserr': None,
         'rank': None,
+        'crps': None,
+        'memrms': None,
     }
 
     try:
@@ -390,6 +438,14 @@ def load_observation_data(filename: str, diag_obs: str, diag_var: Union[str, int
                         obs_vector['innov'], obserr,
                         perturb=bool(settings.get("rank_histogram_perturb", True)),
                         seed=zlib.crc32(f"{os.path.basename(filename)}:{diag_var}".encode()))
+                if (settings is not None and settings.get("ensemble_scores")
+                        and outerloop == 0 and diag_var not in _HOFX_IS_INNOVATION):
+                    y = _observed_value(read('ObsValue') if 'ObsValue' in f else None,
+                                        obs_vector['innov'], hofx_ens)
+                    if y is not None:
+                        obs_vector['crps'] = ensemble_crps(
+                            hofx_ens, y, fair=bool(settings.get("crps_fair", True)))
+                        obs_vector['memrms'] = member_rms(hofx_ens, y)
 
             # Some sensors share one IODA file with another sensor and are
             # distinguished by their ObsType code (e.g. sondes vs. profiler
@@ -425,6 +481,9 @@ def load_observation_data(filename: str, diag_obs: str, diag_var: Union[str, int
                 if nmember > 1:
                     obs_vector['spread'] *= 1000.
                     obs_vector['totSpread'] *= 1000.
+                    for key in ('crps', 'memrms'):
+                        if obs_vector[key] is not None:
+                            obs_vector[key] = obs_vector[key] * 1000.
 
             return obs_vector
 

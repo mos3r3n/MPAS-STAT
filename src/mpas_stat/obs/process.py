@@ -50,6 +50,11 @@ _INNOV_STATS = ("rmse", "mean", "std", "count")
 
 _SPREAD_FIELDS = ("spread", "totSpread")
 
+# Ensemble scores (O-B of ensembles) and how each is aggregated over the
+# observations of a domain / level bin: CRPS as a plain mean, MemberRMS
+# as the root of the mean square.
+_ENSEMBLE_SCORE_FIELDS = (("crps", "mean"), ("memrms", "rmse"))
+
 
 def _bin_values(obs_vec: Dict, bin_method: int) -> np.ndarray:
     """The coordinate a sensor's innovations are binned by for 1-D profiles:
@@ -137,9 +142,12 @@ def _allocate_results(tags, lead_shape: Tuple[int, ...], grids: Dict,
 
     results = {}
     for tag in tags:
-        for stat in _INNOV_STATS + _SPREAD_FIELDS:
+        fields = _INNOV_STATS + _SPREAD_FIELDS
+        if tag != "oma":      # ensemble scores are of the background ensemble
+            fields += tuple(f for f, _ in _ENSEMBLE_SCORE_FIELDS)
+        for stat in fields:
             results[f"{stat}_{tag}"] = np.full(zero_d, np.nan)
-        for stat in _INNOV_STATS + _SPREAD_FIELDS:
+        for stat in fields:
             results[f"{stat}_{tag}_bin"] = np.full(one_d, np.nan)
 
     for prefix in error_diag:
@@ -222,6 +230,15 @@ def _store_domain_stats(results: Dict, tag: str, idx: Tuple, iv: int, obs_vec: D
     agg = "rmse" if (settings or {}).get("spread_aggregation", "mean") == "rms" else "mean"
     for field in _SPREAD_FIELDS:
         if obs_vec[field] is None:
+            continue
+        stats = calculate_stats(obs_vec[field], qc, bin_values, levels, bin_method)
+        if stats["count"][num_lev] > 0:
+            results[f"{field}_{tag}"][idx + (iv,)] = stats[agg][num_lev]
+        valid = stats["count"][:num_lev] > 0
+        results[f"{field}_{tag}_bin"][idx + (valid, iv)] = stats[agg][:num_lev][valid]
+
+    for field, agg in _ENSEMBLE_SCORE_FIELDS:
+        if obs_vec.get(field) is None or f"{field}_{tag}" not in results:
             continue
         stats = calculate_stats(obs_vec[field], qc, bin_values, levels, bin_method)
         if stats["count"][num_lev] > 0:

@@ -8,6 +8,9 @@
   plot_spread_skill            RMS(OMB) against total spread in groups of
                                equal observation count; on the diagonal =
                                spread consistent with the error
+  plot_ensemble_budget         profiles of the ensemble error budget:
+                               RMS of the ensemble mean, MemberRMS, spread
+                               and total spread, with the CRPS beside them
 """
 import os
 
@@ -33,8 +36,16 @@ from .style import (
     get_exp_plot_settings,
 )
 
-__all__ = ["plot_rank_histogram", "plot_rank_histogram_levels", "plot_spread_skill",
-           "rank_histogram_summary"]
+__all__ = ["plot_ensemble_budget", "plot_rank_histogram", "plot_rank_histogram_levels",
+           "plot_spread_skill", "rank_histogram_summary"]
+
+# Line style per quantity of the ensemble error budget (colour = experiment).
+BUDGET_STYLES = (
+    ("RMS", "-", "RMS of ensemble mean"),
+    ("MemberRMS", "--", "member RMS"),
+    ("Spread", ":", "spread"),
+    ("TotalSpread", "-.", "total spread (+ obs error)"),
+)
 
 
 def rank_histogram_summary(hist):
@@ -235,3 +246,74 @@ def plot_spread_skill(SSData, domain, cfg):
                  y=1.04, fontsize=11)
     fig.tight_layout()
     _save_fig(fig, os.path.join(out_dir, f"spread_skill_{domain}"), cfg)
+
+
+def plot_ensemble_budget(ProfData, domain, profile_key, cfg):
+    """Ensemble error budget of O-B by level (radiances: by latitude).
+
+    ProfData[exp] = the output of mpas_stat.obs.collect.collect_obs_profiles_1d
+    ({stat: {var: entry}}). Two rows of panels: top, per variable, the RMS
+    of the ensemble mean, the member RMS, the spread and the total spread
+    (line style = quantity, colour = experiment); bottom, the CRPS. For a
+    reliable ensemble the total spread follows the RMS; the gap between
+    member RMS and RMS is what averaging the members gains."""
+    apply_pub_style(cfg)
+    var_names = cfg["variables"]
+    exp_names, exp_labels, colors, _ = get_exp_plot_settings(cfg)
+    has_crps = any((ProfData.get(e) or {}).get("CRPS") for e in exp_names)
+    nrows = 2 if has_crps else 1
+    ncols = len(var_names)
+    fig, axs = plt.subplots(nrows, ncols, figsize=(3.6 * ncols + 0.6, 4.4 * nrows),
+                            squeeze=False, sharey="col")
+    any_data = False
+    for iv, var in enumerate(var_names):
+        ax = axs[0, iv]
+        for ie, exp in enumerate(exp_names):
+            data = ProfData.get(exp) or {}
+            c = colors[ie % len(colors)]
+            for stat, ls, _ in BUDGET_STYLES:
+                e = (data.get(stat) or {}).get(var)
+                if not e:
+                    continue
+                x, y = np.asarray(e["mean_profile"]), np.asarray(e["coord"])
+                ok = np.isfinite(x) & np.isfinite(y)
+                if ok.any():
+                    ax.plot(x[ok], y[ok], ls=ls, color=c, lw=1.6)
+                    any_data = True
+            if has_crps:
+                e = (data.get("CRPS") or {}).get(var)
+                if e:
+                    x, y = np.asarray(e["mean_profile"]), np.asarray(e["coord"])
+                    ok = np.isfinite(x) & np.isfinite(y)
+                    axs[1, iv].plot(x[ok], y[ok], "-o", color=c, lw=1.6, ms=3)
+        entry = next((ProfData[e][s][var] for e in exp_names for s, _, _ in BUDGET_STYLES
+                      if (ProfData.get(e) or {}).get(s, {}).get(var)), None)
+        for row in range(nrows):
+            a = axs[row, iv]
+            a.set_xlim(left=0.0)
+            if entry is not None:
+                if entry.get("invert_y") and row == 0:
+                    a.invert_yaxis()
+                if iv == 0:
+                    a.set_ylabel(entry.get("coord_label", ""))
+            a.grid(True, alpha=0.3)
+        unit_label = cfg_var_label(var, cfg)
+        ax.set_title(_title_with_panel(iv, unit_label))
+        ax.set_xlabel("O−B error / spread")
+        if has_crps:
+            axs[1, iv].set_title(_title_with_panel(ncols + iv, f"CRPS, {unit_label}"))
+            axs[1, iv].set_xlabel("CRPS (lower = better)")
+    if not any_data:
+        plt.close(fig)
+        return
+    handles = [Line2D([0], [0], color="0.2", ls=ls, lw=1.6, label=lab)
+               for _, ls, lab in BUDGET_STYLES]
+    handles += [Line2D([0], [0], color=colors[i % len(colors)], lw=3, label=lab)
+                for i, (e, lab) in enumerate(zip(exp_names, exp_labels)) if ProfData.get(e)]
+    fig.legend(handles=handles, loc="upper center", ncol=min(len(handles), 6), frameon=False,
+               bbox_to_anchor=(0.5, 1.0))
+    fig.suptitle(f"Ensemble error budget (OMB, {domain}): total spread should follow RMS",
+                 y=1.05, fontsize=11)
+    fig.tight_layout()
+    _save_fig(fig, os.path.join(_section_out_dir(cfg, "ensemble_budget"),
+                                f"ensemble_budget_{profile_key}"), cfg)

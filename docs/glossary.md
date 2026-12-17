@@ -61,6 +61,15 @@ Rank histogram
   How often the observation falls at each rank among the sorted
   ensemble members; flat for a reliable ensemble (§5.7).
 
+CRPS
+  Continuous ranked probability score of the ensemble against the
+  observation, in the units of the variable; lower is better. The
+  probabilistic counterpart of the absolute error (§5.7).
+
+Member RMS
+  RMS of O−B of the individual members. Its excess over RMS(O−B) of the
+  ensemble mean is what averaging the members gains (§5.7).
+
 Domain
   A latitude–longitude box over which observation-space statistics are
   averaged (`domains`). Model space uses latitude `regions`.

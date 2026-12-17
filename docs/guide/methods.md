@@ -174,7 +174,7 @@ again; scaling your existing error model by the ratio is the alternative.
 Review the numbers, iterate (re-run the DA and diagnose again) and do not
 apply them blindly.
 
-## 5.7 Ensemble reliability: rank histograms and spread-skill
+## 5.7 Ensemble reliability: rank histograms, spread-skill and CRPS
 
 For cycling experiments with `n_member > 1`, the statistics stage also
 writes, in the `omb` group:
@@ -183,6 +183,34 @@ writes, in the `omb` group:
 |---|---|---|
 | `RankHistogram` | `0D/<domain>` (`nRank` = n_member + 1) and `1D/<profile>` (level × rank) | how many observations fall at each rank among the members |
 | `SpreadSkillCount`, `SpreadSkillTotalSpreadMS`, `SpreadSkillSpreadMS`, `SpreadSkillOMBMS`, `SpreadSkillOMBMean` | `0D/<domain>` (`nSpreadBins`) | per-bin count and mean squares, in fixed bins of the per-observation total spread (`SpreadBinEdges`, 40 per decade) |
+
+With `statistics.ensemble_scores` (on by default), the O−B group also
+holds two probabilistic scores of the background ensemble, as ordinary
+statistics in `0D/<domain>` and `1D/<profile>`. They get time series,
+profiles, time–level sections, difference plots and scorecards like RMS:
+
+| Variable | Definition | Pooled over observations and cycles as |
+|---|---|---|
+| `CRPS` | ensemble CRPS against the observation, per observation: mean<sub>i</sub>\|x<sub>i</sub> − y\| − Σ<sub>ij</sub>\|x<sub>i</sub> − x<sub>j</sub>\| / (2M(M−1)) | mean |
+| `MemberRMS` | √(mean over observations and members of (y − x<sub>i</sub>)²): the error of a typical member | root mean square |
+
+- **CRPS** (continuous ranked probability score) rewards an ensemble that
+  is both close to the observation and appropriately spread; it is in the
+  units of the variable, lower is better, and for one member it reduces to
+  the absolute error. By default the *fair* CRPS is used (Ferro 2014,
+  *QJRMS* 140, 1917–1923), which does not penalise a small ensemble for its
+  size; `crps_fair: false` gives the standard ensemble CRPS (divide by
+  2M² instead). Members are not perturbed with the observation error, so
+  the CRPS includes the observation error, as RMS(O−B) does.
+- **MemberRMS** against RMS(O−B) of the ensemble mean shows what averaging
+  the members gains. For centred members MemberRMS² = RMS² + (population
+  member variance), so a consistent ensemble has MemberRMS above RMS by
+  about the spread.
+- Both cover O−B (and O−F of ensemble forecasts) only; the analysis
+  ensemble is not in the files.
+- `CRPS` can be put on the scorecard (`plot_settings.scorecard.statistics:
+  [RMS, CRPS]`); its % difference is the negative CRPS skill score against
+  the reference experiment.
 
 Before ranking, every member value is perturbed with a random draw from the
 observation error `ObsError` (Hamill 2001, *MWR* 129, 550–560). Without the
@@ -202,6 +230,11 @@ All of these quantities add across cycles. The figures are drawn when
   - It also lists Δ, the mean |frequency − 1|, which is 0 when flat.
 - **`rank_histogram/rank_histogram_<profile>_<exp>`:** the same as a rank ×
   level map (by latitude for radiances), global domain only.
+- **`ensemble_budget/ensemble_budget_<profile>`:** per level (radiances:
+  per latitude band), the RMS of the ensemble mean, MemberRMS, the spread
+  and the total spread (line style = quantity, colour = experiment), with
+  the CRPS profile below. For a reliable ensemble the total spread follows
+  the RMS.
 - **`spread_skill/spread_skill_<domain>`:** observations grouped by total
   spread into up to `plot_settings.spread_skill.groups` (default 10) groups of
   about equal count. Groups with fewer than `spread_skill.min_count` (default

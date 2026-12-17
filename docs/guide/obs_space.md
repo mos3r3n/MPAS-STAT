@@ -138,6 +138,8 @@ statistics:
   error_diagnostics: true       # §5.6
   ensemble_diagnostics: true    # §5.7
   rank_histogram_perturb: true
+  ensemble_scores: true         # CRPS and MemberRMS (§5.7)
+  crps_fair: true
   normalized_departures: true   # §5.8
   channel_correlations: true    # §5.9
   correlation_channels: {}      # e.g. {amsua_n19: all, iasi_metop-b: [16, 38, 49]}
@@ -162,8 +164,8 @@ To add an observation type, add an entry there:
 ## 2.4 Figures
 
 Figures go to `<graphic_dir>/<sensor>/<type>/`, one per domain and
-statistic (`RMS`, `Bias`, `STD`, `Count`, plus `Spread` and `TotalSpread`
-for ensembles).
+statistic (`RMS`, `Bias`, `STD`, `Count`, plus `Spread`, `TotalSpread`,
+`CRPS` and `MemberRMS` for ensembles).
 
 ### Time series and profiles
 
@@ -263,7 +265,7 @@ Drawn for `da` experiments with O−A (error diagnostics) and for ensembles
 | Folder | Shows | Section |
 |---|---|---|
 | `error_consistency_1d/` | Assumed σo against Desroziers σo and σb | §5.6 |
-| `rank_histogram/`, `spread_skill/` | Ensemble reliability | §5.7 |
+| `rank_histogram/`, `spread_skill/`, `ensemble_budget/` | Ensemble reliability and error budget | §5.7 |
 | `normalized_departure/` | Departures divided by σo and by total spread | §5.8 |
 | `channel_correlation/` | Inter-channel error correlations (radiances) | §5.9 |
 
@@ -303,7 +305,7 @@ Levels                         bin centres: hPa, km or degrees north
 LatBins2D, LonBins2D           map grid
 omb/ | oma/ | omf/             O−B and O−A (cycling files) or O−F (forecast files)
   <variable>/                  airTemperature, …, or channel_<N> for radiances
-    0D/<domain>/               RMS, Bias, STD, Count [, Spread, TotalSpread]
+    0D/<domain>/               RMS, Bias, STD, Count [, Spread, TotalSpread, CRPS, MemberRMS]
     1D/vert_pres_profile_<domain>/   by pressure (conventional)
        vert_hgt_profile_<domain>/    by height (GNSS-RO, radar)
        lat_bin_profile/              by latitude (radiances)
@@ -312,7 +314,8 @@ omb/ | oma/ | omf/             O−B and O−A (cycling files) or O−F (forecas
 channel_covariance/            radiance channel covariances (§5.9)
 ```
 
-`Spread` and `TotalSpread` are written only for ensembles. The error,
+`Spread` and `TotalSpread` are written only for ensembles, `CRPS` and
+`MemberRMS` only for ensemble O−B / O−F. The error,
 reliability and normalized-departure variables of §5.6–5.8 are added to
 the same groups.
 
