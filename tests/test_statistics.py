@@ -561,6 +561,30 @@ class TestErrorConsistencyDiagnostics(unittest.TestCase):
                                / np.sqrt(np.sum(c * ss["total_spread"] ** 2) / c.sum()),
                                1.0, delta=0.05)
 
+    def test_ensemble_crps_and_member_rms_known_values(self):
+        # Members are xb + sb * N(0, 1), re-centred on xb, and
+        # y - xb ~ N(0, s^2) with s^2 = so^2 + sb^2. Re-centring leaves the
+        # member differences alone (E|x_i - x_j| = 2 sb / sqrt(pi)) but
+        # shrinks each member's offset from xb to variance sb^2 (m-1)/m, so
+        # the fair CRPS expects sqrt(2 (s^2 + sb^2 (m-1)/m) / pi) -
+        # sb / sqrt(pi). For the same reason MemberRMS^2 = RMS^2 +
+        # (population member variance).
+        so, sb, m = self.SO, self.SB, 10
+        s2 = so**2 + sb**2
+        with self._run(m) as ds:
+            g = ds["omb/airTemperature/0D/global"]
+            crps = float(g["CRPS"][...])
+            want = np.sqrt(2 * (s2 + sb**2 * (m - 1) / m) / np.pi) - sb / np.sqrt(np.pi)
+            self.assertAlmostEqual(crps, want, delta=0.04)
+            rms, mem = float(g["RMS"][...]), float(g["MemberRMS"][...])
+            self.assertAlmostEqual(mem**2, rms**2 + sb**2 * (m - 1) / m, delta=0.12)
+            self.assertGreater(mem, rms)                       # ensemble gain
+            self.assertIn("CRPS", ds["omb/airTemperature/1D/vert_pres_profile_global"].variables)
+            self.assertNotIn("CRPS", ds["oma/airTemperature/0D/global"].variables)
+        with self._run(1) as ds:
+            self.assertNotIn("CRPS", ds["omb/airTemperature/0D/global"].variables)
+            self.assertNotIn("MemberRMS", ds["omb/airTemperature/0D/global"].variables)
+
     def test_normalized_departures_known_values(self):
         # d = O-B ~ N(0, so^2 + sb^2); the DA assumed 1.5 * so; optimal OMA
         # has variance so^4 / (so^2 + sb^2).

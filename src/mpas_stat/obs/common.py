@@ -160,6 +160,11 @@ DEFAULT_CONFIG = {
         # the observation error before ranking (Hamill 2001).
         "ensemble_diagnostics": True,
         "rank_histogram_perturb": True,
+        # Probabilistic scores of the background ensemble (n_member > 1,
+        # OMB): CRPS and the mean member RMS (docs/guide/methods.md §5.7).
+        # crps_fair: the finite-ensemble-unbiased CRPS of Ferro (2014).
+        "ensemble_scores": True,
+        "crps_fair": True,
         # Departures normalized by the assumed observation error (and, for
         # ensembles, by the total spread): RMS / mean per domain and level
         # and histograms (docs/guide/methods.md §5.8).
@@ -183,6 +188,8 @@ _LEGACY_STATISTICS = {
     "error_diagnostics": False,
     "ensemble_diagnostics": False,
     "rank_histogram_perturb": False,
+    "ensemble_scores": False,
+    "crps_fair": True,
     "normalized_departures": False,
     "channel_correlations": False,
 }
@@ -294,7 +301,18 @@ STAT_KEYS = [
     ("Count", "count"),
     ("Spread", "spread"),
     ("TotalSpread", "totSpread"),
+    ("CRPS", "crps"),
+    ("MemberRMS", "memrms"),
 ]
+# Statistics that exist only for an ensemble (n_member > 1). CRPS and
+# MemberRMS (statistics.ensemble_scores, O-B only) are probabilistic scores
+# of the background ensemble against the observation:
+#   CRPS      = mean over observations of the ensemble CRPS (fair, Ferro
+#               2014, by default; statistics.crps_fair)
+#   MemberRMS = sqrt(mean over observations and members of (y - x_i)^2),
+#               the typical error of one member; RMS(O-B) of the ensemble
+#               mean below it is the "ensemble gain".
+ENSEMBLE_STAT_PREFIXES = ("spread", "totSpread", "crps", "memrms")
 # Lat-lon (2-D) gridded statistics only cover the basic moments -- ensemble
 # spread on a lat-lon grid is intentionally out of scope (same as 3-D
 # products).
@@ -658,6 +676,7 @@ __all__ = [
     "profile_key_for_domain",
     "nc_group_name",
     "STAT_KEYS",
+    "ENSEMBLE_STAT_PREFIXES",
     "STAT_KEYS_2D",
     "ERROR_DIAG_KEYS",
     "SPREAD_BIN_EDGES",

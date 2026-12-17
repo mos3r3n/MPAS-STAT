@@ -32,7 +32,7 @@ from .sensor_config import get_bin_method
 
 # Statistics that only exist for an ensemble (n_member > 1): never written
 # for a deterministic experiment, so no empty spread figures follow.
-_ENSEMBLE_ONLY = ("spread", "totSpread", "ndt_rms", "ndt_mean", "ndt_count")
+_ENSEMBLE_ONLY = ("spread", "totSpread", "crps", "memrms", "ndt_rms", "ndt_mean", "ndt_count")
 
 
 def _write_diag_dataset(out_file: str, results: Dict, bin_method: int, diagtypes,
