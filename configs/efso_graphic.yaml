@@ -19,5 +19,7 @@ map_sources: null                  # e.g. [sondes, aircraft]; null = all
 map_bin_width: 2.0                 # degrees
 map_extent: null                   # [lat_min, lat_max, lon_min, lon_max]; null = the observations
 
+source_labels: null                # names in the figures, e.g. {sfc: Surface stations}
+
 bootstrap: {n_boot: 1000, ci: 95}
 figure_format: png

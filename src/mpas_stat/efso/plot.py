@@ -75,6 +75,11 @@ def impact_statistics(cycles, n_boot=1000, ci=95, seed=0):
     return out
 
 
+def _label(name, config):
+    """Name of a source in the figures (``source_labels`` of the configuration)."""
+    return (config.get("source_labels") or {}).get(name, name)
+
+
 def plot_summary(statistics, config):
     """Total impact, impact per observation and beneficial share by source."""
     names = sorted(statistics, key=lambda n: -statistics[n][0, 0])          # most beneficial on top
@@ -95,7 +100,7 @@ def plot_summary(statistics, config):
         ax.minorticks_off()
         if j < 2:
             ax.ticklabel_format(axis="x", style="sci", scilimits=(-2, 3))
-    axes[0].set_yticks(y, names)
+    axes[0].set_yticks(y, [_label(n, config) for n in names])
     term = config.get("term", "total")
     norm = f"{term} energy" if unit == "J/kg" else f"verified against observations, {term}"
     fig.suptitle(f"Observation impact on the forecast error ({norm}): "
@@ -130,7 +135,7 @@ def plot_maps(cycles, config):
         ax.set_visible(False)
     for ax, name, field in zip(axes.flat, names, fields):
         mesh = ax.pcolormesh(lon_edges, lat_edges, field, cmap="RdBu_r", vmin=-limit, vmax=limit)
-        ax.set_title(name)
+        ax.set_title(_label(name, config))
     for ax in axes[:, 0]:
         ax.set_ylabel("Latitude (°)")
     for ax in axes[-1]:

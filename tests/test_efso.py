@@ -294,6 +294,55 @@ class TestEfso(EfsoCase):
         with nc4.Dataset(os.path.join(self.root, "rad.nc")) as ds:      # second level from the top
             np.testing.assert_allclose(ds["pressure"][:], np.geomspace(1000.0, 200.0, N_LEVEL)[-2], rtol=1e-4)
 
+    def write_surface(self, name, variable, members, obs, error, meta, skip=()):
+        """obsout file of ``sfc`` stations at the first cells."""
+        n = len(obs)
+        groups = {"ObsValue": obs, "ombg": obs - members.mean(0), "ObsError": np.full(n, error),
+                  "EffectiveQC0": np.zeros(n), **{f"hofx0_{k + 1}": members[k] for k in range(N_MEMBER)}}
+        with h5py.File(os.path.join(self.root, f"{name}_sfc.h5"), "w") as f:
+            for key, value in dict(meta, latitude=self.lat[:n], longitude=self.lon[:n]).items():
+                f[f"MetaData/{key}"] = value
+            for group, value in groups.items():
+                if group not in skip:
+                    f[f"{group}/{variable}"] = value
+
+    def test_surface_pressure_observations(self):
+        # Station pressure (Pa) with each way to give the level. Only the
+        # surface pressure is wrong, so all of the impact is in that term.
+        n, fill = 40, -3.3687953e38
+        ps = 101000 + 100 * self.states[:, 4, :n, 0]
+        for k in range(N_MEMBER + 1):
+            states = np.zeros_like(self.states[0])
+            states[4] = self.states[k, 4]
+            _write_state(self.path("ps", k + 1), self.lat, self.lon, states)
+        files = dict(forecast_file=os.path.join(self.root, "ps", "mem{:03d}", "mpasout.nc"),
+                     verification_file=self.path("ps", N_MEMBER + 1), obs_files=[os.path.join(self.root, "ps_{obs}.h5")],
+                     sensors={"sfc": {"variables": ["stationPressure"]}})
+        low = np.full(n, 20.0)
+        for meta in ({"pressure": ps[-1]}, {"height": low}, {"stationElevation": low},
+                     {"pressure": np.full(n, fill), "height": np.full(n, fill), "stationElevation": low}):
+            with self.subTest(meta=list(meta)):
+                self.write_surface("ps", "stationPressure", ps[:-1], ps[-1], 50.0, meta)
+                impact, actual = self.run_case("ps", **files)
+                np.testing.assert_allclose(impact.sum(axis=1), actual, rtol=1e-5, atol=1e-12)
+                self.assertLess(actual[1], -1e-3)
+                self.assertEqual(impact.shape[1], n)
+
+    def test_analysis_file_needs_only_the_members(self):
+        q = 0.01 + 3e-4 * self.states[:, 3, :40, 0]
+        meta = {"pressure": np.full(40, 1e5)}
+        self.write_surface("qb", "specificHumidity", q[:-1], q[-1], 2e-4, meta)
+        options = dict(method="ensemble", background_forecast=os.path.join(self.root, "truth.nc"),
+                       obs_files=[os.path.join(self.root, "qb_{obs}.h5")],
+                       analysis_obs_files=[os.path.join(self.root, "qa_{obs}.h5")],
+                       sensors={"sfc": {"variables": ["specificHumidity"]}})
+        results = []
+        for skip in ((), ("ombg", "ObsValue")):
+            self.write_surface("qa", "specificHumidity", q[:-1], q[-1], 2e-4, meta, skip)
+            results.append(self.run_case("q", **options)[0])
+        self.assertGreater(np.abs(results[0]).max(), 0)
+        np.testing.assert_array_equal(*results)
+
     def test_transpose(self):
         rng = np.random.default_rng(0)
         lnp = np.log(np.tile(np.geomspace(1000.0, 200.0, N_LEVEL), (N_CELL, 1)))

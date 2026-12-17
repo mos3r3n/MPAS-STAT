@@ -128,7 +128,8 @@ python examples/efso/synthetic_case.py --out efso_case          # about 1 minute
 ```
 
 The vortex case of §6.7 with three kinds of temperature observation. The `sfc`
-observations are 2 K too warm, which the assimilation does not know.
+observations are **2 K too warm on purpose**, and the assimilation does not know it:
+the case tests whether EFSO finds bad data. It says nothing about real surface data.
 
 ```{figure} ../gallery/efso_summary.png
 :width: 95%
@@ -180,6 +181,8 @@ Impact summed in boxes, from `mpas-stat-efso-plot`.
   the actual change, localization is the first thing to check.
 - Radiances need `ydiag_files` for a vertical position (the peak of the weighting
   function). Without them they are localized only horizontally.
+- Surface data (`sfc`) take their level from the pressure, else the height, else the
+  elevation of the station in `MetaData`.
 - GNSS-RO is not supported (§6.2).
 
 ## 7.8 Code map

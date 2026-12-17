@@ -43,14 +43,17 @@ def standard_pressure(height_km):
                         226.32 * np.exp(-(z - 11000.0) / 6341.62))
 
 
-def _ln_pressure(data, n_obs):
-    """ln(pressure) from the pressure, else the height, of each observation."""
+def _ln_pressure(data, n_obs, surface=False):
+    """ln(pressure) from the pressure, else the height, of each observation;
+    for surface data also from the elevation of the station."""
     pres = np.full(n_obs, np.nan)
     if data["pres"] is not None:
         value = np.asarray(data["pres"], dtype=np.float64)
         pres = np.where((value > 0.0) & (value < 2000.0), value, np.nan)
-    if data["hgt"] is not None:
-        height = np.asarray(data["hgt"], dtype=np.float64)
+    for name in ("hgt", "elevation") if surface else ("hgt",):
+        if data.get(name) is None:
+            continue
+        height = np.asarray(data[name], dtype=np.float64)
         height = np.where(np.abs(height) < 100.0, height, np.nan)
         pres = np.where(np.isfinite(pres), pres, standard_pressure(height))
     return np.log(pres)
@@ -128,7 +131,7 @@ def load_observations(config, logger) -> ObsVector:
                     peak = _peak_levels(path_ydiag, variable, members.shape[1])
                 qc = np.zeros(members.shape[1]) if data["qc"] is None else data["qc"]
                 lnp = (np.full(members.shape[1], np.nan) if sensor_config.bin_method == LATITUDE
-                       else _ln_pressure(data, members.shape[1]))
+                       else _ln_pressure(data, members.shape[1], surface=sensor.startswith("sfc")))
                 v_cutoff = options.get("vertical_cutoff_lnp", config.vertical_cutoff_lnp)
                 departure = np.asarray(data["innov"], dtype=np.float64)
                 good = ((qc == 0) & np.all(np.isfinite(members), axis=0)

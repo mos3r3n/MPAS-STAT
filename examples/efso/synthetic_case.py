@@ -39,6 +39,7 @@ LEAD = 12
 SENSORS = {"sondes": (40, 0.3, 0.0, (150, 1000), "airTemperature"),
            "aircraft": (200, 0.6, 0.0, (150, 1000), "airTemperature"),
            "sfc": (100, 0.6, 2.0, (990, 1000), "airTemperatureAt2M")}
+LABELS = {"sfc": "sfc (2 K too warm)"}         # in the figures
 VERIFYING = (300, 0.5, 0.0, (150, 1000), "airTemperature")
 
 
@@ -108,7 +109,8 @@ def draw_denial(out, config, denial):
     points = []
     for (name, reference), color, marker in zip(denial.items(), ("#2a78d6", "#eb6834", "#1baf7a"), "os^"):
         estimate = [impact[source == name].sum() for source, _, _, impact in cycles]
-        ax.plot(reference, estimate, marker, color=color, ms=7, mec="white", mew=0.8, ls="none", label=name)
+        ax.plot(reference, estimate, marker, color=color, ms=7, mec="white", mew=0.8, ls="none",
+                label=LABELS.get(name, name))
         points += [*reference, *estimate]
     low, high = min(points), max(points)
     pad = 0.06 * (high - low)
@@ -129,12 +131,13 @@ def draw_verification(out, config):
     fig, ax = plt.subplots(figsize=(5.2, 4.4), constrained_layout=True)
     for name, color, marker in zip(SENSORS, ("#2a78d6", "#eb6834", "#1baf7a"), "os^"):
         x, y = ([impact[source == name].sum() for source, _, _, impact in cycles] for cycles in (state, observed))
-        ax.plot(x, y, marker, color=color, ms=7, mec="white", mew=0.8, ls="none", label=name)
+        ax.plot(x, y, marker, color=color, ms=7, mec="white", mew=0.8, ls="none",
+                label=LABELS.get(name, name))
     ax.axhline(0, color="0.6", lw=0.8, zorder=0)
     ax.axvline(0, color="0.6", lw=0.8, zorder=0)
     ax.set(xlabel="Verified against the true state (J/kg)", ylabel="Verified against sondes (misfit)",
            title="EFSO per cycle with two references")
-    ax.legend(loc="upper left")
+    ax.legend(loc="lower right")
     fig.savefig(os.path.join(out, "figures", "efso_verification.png"), dpi=200)
     plt.close(fig)
 
@@ -153,7 +156,7 @@ def main(argv=None):
     config = {"paths": {"base_dir": out, "out_dir": os.path.join(out, "figures")}, "experiment": "exp",
               "time": {"start": int(base.START.strftime("%Y%m%d%H")), "interval_hours": 24,
                        "end": int((base.START + timedelta(days=n_cycle - 1)).strftime("%Y%m%d%H"))},
-              "map_bin_width": 2.5}
+              "map_bin_width": 2.5, "source_labels": LABELS}
     run_plots(config)
     draw_denial(out, config, denial)
     draw_verification(out, config)
