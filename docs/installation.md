@@ -35,6 +35,8 @@ The package uses a `src/` layout. Installing provides these commands:
 | `mpas-stat-obs-plot` | observation-space figures (+ scorecards, error tables) |
 | `mpas-stat-obs-errors` | Desroziers observation-error tables only |
 | `mpas-stat-preempt` | preemptive ensemble forecasts |
+| `mpas-stat-efso` | observation impact on the forecast error (EFSO) |
+| `mpas-stat-efso-plot` | EFSO figures |
 | `mpas-stat-radar` | radar reflectivity statistics |
 | `mpas-stat-radar-plot` | radar reflectivity figures |
 

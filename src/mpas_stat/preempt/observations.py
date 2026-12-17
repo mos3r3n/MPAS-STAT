@@ -2,8 +2,11 @@
 ensemble-DA ``obsout`` files with the same reader and QC as the
 observation-space statistics."""
 
+import os
 from dataclasses import dataclass
+from typing import Optional
 
+import h5py
 import numpy as np
 
 from ..obs.common import resolve_statistics_settings
@@ -25,6 +28,8 @@ class ObsVector:
     v_cutoff: np.ndarray        # ln(pressure)
     source: np.ndarray          # index into names
     names: list                 # "<sensor>:<variable>"
+    hofx_analysis: Optional[np.ndarray] = None      # (nobs, N) analysis perturbations
+    peak_level: Optional[np.ndarray] = None         # radiances: levels below the top, NaN = unknown
 
 
 def standard_pressure(height_km):
@@ -49,13 +54,38 @@ def _ln_pressure(data, n_obs):
     return np.log(pres)
 
 
+def _analysis_members(path, sensor, variable, bin_method, data, n_member, settings):
+    """Members' HofX of the analysis, for the locations of ``data``."""
+    analysis = load_observation_data(path, sensor, variable, bin_method, 0, n_member, settings) if path else None
+    if analysis is None or analysis["members"] is None:
+        return None
+    if len(analysis["lat"]) != len(data["lat"]) or not np.allclose(analysis["lat"], data["lat"], atol=1e-3):
+        raise ValueError(f"{path} does not hold the same observations as the background file")
+    return analysis["members"]
+
+
+def _peak_levels(path, channel, n_obs):
+    """Level of the weighting-function peak, counted from the model top."""
+    if path is None:
+        return np.full(n_obs, np.nan)
+    with h5py.File(path, "r") as f:
+        peak = np.asarray(f[f"pressure_level_at_peak_of_weightingfunction_{channel}"][...], dtype=np.float64)
+    peak = peak.reshape(len(peak), -1)[:, 0]
+    return np.where((peak >= 0) & (peak < 1000), peak, np.nan)
+
+
 def load_observations(config, logger) -> ObsVector:
-    """Read every configured sensor from every file in ``obs_files``."""
+    """Read every configured sensor from every file in ``obs_files``.
+
+    A configuration with ``analysis_obs_files`` or ``ydiag_files`` (EFSO)
+    also gets the analysis members and the radiances' peak levels."""
+    analysis_files = getattr(config, "analysis_obs_files", None)
+    ydiag_files = getattr(config, "ydiag_files", None)
     settings = dict(resolve_statistics_settings({}), return_members=True, ensemble_diagnostics=False)
     parts = {key: [] for key in ("lat", "lon", "lnp", "departure", "error", "hofx_pert",
-                                 "h_cutoff", "v_cutoff", "source")}
+                                 "h_cutoff", "v_cutoff", "source", "hofx_analysis", "peak_level")}
     names = []
-    for template in config.obs_files:
+    for i_file, template in enumerate(config.obs_files):
         for sensor, options in config.sensor_options().items():
             sensor_config = get_obs_config(sensor)
             variables = options.get("variables") or sensor_config.variables
@@ -74,6 +104,22 @@ def load_observations(config, logger) -> ObsVector:
                     logger.warning(f"{name} skipped: no usable innovation, error or members in {path}")
                     continue
                 members = data["members"]
+                after = None
+                if analysis_files:
+                    path_analysis = _resolve_h5_path(
+                        analysis_files[i_file].replace("{obs}", source_obs_name(sensor)))
+                    after = _analysis_members(path_analysis, sensor, variable, sensor_config.bin_method,
+                                              data, config.n_member, settings)
+                    if after is None:
+                        logger.warning(f"{name} skipped: no analysis HofX")
+                        continue
+                peak = np.full(members.shape[1], np.nan)
+                if ydiag_files and sensor_config.bin_method == LATITUDE:
+                    path_ydiag = ydiag_files[i_file].replace("{obs}", source_obs_name(sensor))
+                    if not os.path.exists(path_ydiag):
+                        logger.warning(f"{name}: no {path_ydiag}, so no vertical localization")
+                        path_ydiag = None
+                    peak = _peak_levels(path_ydiag, variable, members.shape[1])
                 qc = np.zeros(members.shape[1]) if data["qc"] is None else data["qc"]
                 lnp = (np.full(members.shape[1], np.nan) if sensor_config.bin_method == LATITUDE
                        else _ln_pressure(data, members.shape[1]))
@@ -82,6 +128,8 @@ def load_observations(config, logger) -> ObsVector:
                 good = ((qc == 0) & np.all(np.isfinite(members), axis=0)
                         & np.isfinite(departure) & (np.abs(departure) < 1.0e30)
                         & np.isfinite(data["obserr"]))
+                if after is not None:
+                    good &= np.all(np.isfinite(after), axis=0)
                 if sensor_config.bin_method != LATITUDE and v_cutoff:
                     lost = int(np.sum(good & ~np.isfinite(lnp)))
                     if lost:
@@ -102,8 +150,11 @@ def load_observations(config, logger) -> ObsVector:
                                                                   config.horizontal_cutoff_km)))),
                     ("v_cutoff", np.full(count, float(v_cutoff))),
                     ("source", np.full(count, names.index(name))),
+                    ("hofx_analysis", None if after is None else (after - after.mean(axis=0)).T[good]),
+                    ("peak_level", peak[good]),
                 ):
-                    parts[key].append(np.asarray(value))
+                    if value is not None:
+                        parts[key].append(np.asarray(value))
     if not names:
         raise RuntimeError("No usable observations: check obs_files, sensors and n_member")
-    return ObsVector(names=names, **{key: np.concatenate(value) for key, value in parts.items()})
+    return ObsVector(names=names, **{key: np.concatenate(value) for key, value in parts.items() if value})

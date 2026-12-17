@@ -1,0 +1,48 @@
+# EFSO: impact of every observation on the forecast error. One analysis time,
+# one verification time. Guide: docs/guide/efso.md
+#
+# The PBS driver (scripts/run_efso.ksh) fills in the placeholder values
+# (words ending in "File", nMember, hoursAfterObs, nProcesses) with sed. For
+# a manual run, replace them with real paths/values.
+
+# ensemble:   Kalnay et al. (2012). forecast_file: forecasts started from the
+#             ANALYSIS members; analysis_obs_files: their HofX.
+# preemptive: forecast_file: forecasts started one cycle EARLIER, the members
+#             behind hofx0_<i>. No analysis ensemble or its forecasts needed.
+method: ensemble
+
+# All model files are valid at the verification time.
+forecast_file: forecastFile        # member template, e.g. .../mem{:03d}/mpasout.<valid>.nc
+n_member: nMember
+verification_file: verificationFile
+background_forecast: backgroundFile # mean forecast from the background: file or member template
+analysis_forecast: null            # mean forecast from the analysis; null = from the members
+grid_file: gridFile                # latCell, lonCell, areaCell
+
+# Files of the analysis time; "{obs}" is the sensor name.
+obs_files: [obsFile]               # background: ombg, ObsError, hofx0_1 ...
+analysis_obs_files: [analysisObsFile]   # analysis members: hofx0_1 ... (method ensemble)
+ydiag_files: null                  # e.g. [.../ydiags_da_{obs}.nc4]: vertical position of radiances
+
+# A list of names, or a mapping with per-sensor settings:
+#   sfc: {horizontal_cutoff_km: 300, vertical_cutoff_lnp: 0.3, variables: [stationPressure]}
+sensors: [sondes, aircraft, satwind, sfc]
+
+# Localization: use the values of your LETKF (Gaspari-Cohn, zero at the cutoff; 0 = none).
+horizontal_cutoff_km: 1000.0
+vertical_cutoff_lnp: 1.0           # in ln(pressure)
+advection_factor: 0.75             # moves the localization with the mean wind; 0 = fixed
+hours_after_obs: hoursAfterObs     # verification time minus analysis time
+weight_spacing_km: null            # null = a quarter of the smallest cutoff
+weight_spacing_lnp: null
+
+# Error norm: total energy averaged over the target, J/kg.
+moist_weight: 1.0                  # 0 = dry
+target_region: null                # [lat_min, lat_max, lon_min, lon_max]; null = whole mesh
+target_top_hpa: 0.0                # e.g. 150 leaves out the stratosphere
+
+output_file: outputFile
+summary_file: summaryFile          # CSV by sensor and variable, or null
+n_processes: nProcesses            # per MPI rank
+verbose: true
+overwrite: true

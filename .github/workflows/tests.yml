@@ -42,6 +42,6 @@ jobs:
       - name: Command-line entry points
         run: |
           for cmd in mpas-stat-model mpas-stat-graphics mpas-stat-obs mpas-stat-obs-plot \
-                     mpas-stat-obs-errors mpas-stat-preempt mpas-stat-radar mpas-stat-radar-plot; do
+                     mpas-stat-obs-errors mpas-stat-preempt mpas-stat-efso mpas-stat-efso-plot mpas-stat-radar mpas-stat-radar-plot; do
             $cmd --help > /dev/null
           done

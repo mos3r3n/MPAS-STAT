@@ -46,3 +46,10 @@ from `examples/preempt/synthetic_case.py`.
 |:---:|:---:|
 | [![](gallery/preempt_single_observation.png)](guide/preempt.md#67-test-case) | [![](gallery/preempt_forecast_lead.png)](guide/preempt.md#67-test-case) |
 | Update from one observation | Gain against lead |
+
+## Observation impact (EFSO)
+
+| | | |
+|:---:|:---:|:---:|
+| [![](gallery/efso_summary.png)](guide/efso.md#75-test-case) | [![](gallery/efso_map.png)](guide/efso.md#75-test-case) | [![](gallery/efso_denial.png)](guide/efso.md#75-test-case) |
+| Impact by sensor | Impact map | EFSO against data denial |

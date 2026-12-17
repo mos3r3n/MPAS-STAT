@@ -33,6 +33,7 @@ dependencies = [
 
 [project.optional-dependencies]
 accelerate = ["numba>=0.55"]
+mpi = ["mpi4py>=3.1"]
 maps = ["cartopy>=0.20"]
 dev = ["pyflakes>=3.0", "pytest>=7"]
 docs = ["sphinx>=7", "myst-parser>=2", "furo", "sphinx-copybutton"]
@@ -47,6 +48,8 @@ mpas-stat-obs = "mpas_stat.cli.obs_stats:main"
 mpas-stat-obs-plot = "mpas_stat.cli.obs_graphics:main"
 mpas-stat-obs-errors = "mpas_stat.cli.obs_errors:main"
 mpas-stat-preempt = "mpas_stat.cli.preempt:main"
+mpas-stat-efso = "mpas_stat.cli.efso:main"
+mpas-stat-efso-plot = "mpas_stat.cli.efso_graphics:main"
 mpas-stat-radar = "mpas_stat.cli.radar_stats:main"
 mpas-stat-radar-plot = "mpas_stat.cli.radar_graphics:main"
 
