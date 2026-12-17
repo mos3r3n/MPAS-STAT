@@ -11,6 +11,11 @@
 #             behind hofx0_<i>. No analysis ensemble or its forecasts needed.
 method: ensemble
 
+# analysis:     energy norm of the difference from verification_file
+# observations: misfit to verify_obs_files, weighted by their errors. Of the
+#               model files, only background_forecast is then read (mean wind).
+verify_against: analysis
+
 # All model files are valid at the verification time.
 forecast_file: forecastFile        # member template, e.g. .../mem{:03d}/mpasout.<valid>.nc
 n_member: nMember
@@ -23,6 +28,14 @@ grid_file: gridFile                # latCell, lonCell, areaCell
 obs_files: [obsFile]               # background: ombg, ObsError, hofx0_1 ...
 analysis_obs_files: [analysisObsFile]   # analysis members: hofx0_1 ... (method ensemble)
 ydiag_files: null                  # e.g. [.../ydiags_da_{obs}.nc4]: vertical position of radiances
+
+# For verify_against: observations. Valid at the verification time, with
+# hofx0_1 ... of the members of "method". For "ensemble" and a forecast of one
+# cycle, that is the next cycle's background obsout file.
+verify_obs_files: null             # e.g. ["/path/to/<next cycle>/dbOut/obsout_da_{obs}.h5"]
+verify_background_files: null      # method ensemble: HofX of the forecast from the background
+verify_sensors: null               # null = the same as sensors
+verify_weighting: observation      # observation | source (equal weight per sensor and variable)
 
 # A list of names, or a mapping with per-sensor settings:
 #   sfc: {horizontal_cutoff_km: 300, vertical_cutoff_lnp: 0.3, variables: [stationPressure]}

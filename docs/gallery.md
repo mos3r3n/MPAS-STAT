@@ -8,7 +8,8 @@ Drawn by the current code from **synthetic** data, so the numbers mean
 nothing. Observation space compares a deterministic *Control* with a
 10-member ensemble *Test* over twelve 6-hourly cycles. Model space uses
 the small regional case from the test suite. The preemptive forecasts come
-from `examples/preempt/synthetic_case.py`.
+from `examples/preempt/synthetic_case.py`, EFSO from
+`examples/efso/synthetic_case.py`.
 ```
 
 ## Observation space
@@ -51,5 +52,7 @@ from `examples/preempt/synthetic_case.py`.
 
 | | | |
 |:---:|:---:|:---:|
-| [![](gallery/efso_summary.png)](guide/efso.md#75-test-case) | [![](gallery/efso_map.png)](guide/efso.md#75-test-case) | [![](gallery/efso_denial.png)](guide/efso.md#75-test-case) |
+| [![](gallery/efso_summary.png)](guide/efso.md#76-test-case) | [![](gallery/efso_map.png)](guide/efso.md#76-test-case) | [![](gallery/efso_denial.png)](guide/efso.md#76-test-case) |
 | Impact by sensor | Impact map | EFSO against data denial |
+| [![](gallery/efso_verification.png)](guide/efso.md#73-verifying-against-observations) | | |
+| Two verification references | | |

@@ -12,7 +12,8 @@ forecast error at 12 h is estimated with EFSO (method "preemptive"):
     sfc        near the ground, 2 K too warm, which the assimilation does not know
 
 Data denial gives the reference: the update is repeated without each kind,
-and the forecast errors are compared. Needs no input data.
+and the forecast errors are compared. The impact is also estimated against
+independent sondes valid at 12 h instead of the true state. Needs no input data.
 """
 import argparse
 import importlib.util
@@ -38,15 +39,16 @@ LEAD = 12
 SENSORS = {"sondes": (40, 0.3, 0.0, (150, 1000), "airTemperature"),
            "aircraft": (200, 0.6, 0.0, (150, 1000), "airTemperature"),
            "sfc": (100, 0.6, 2.0, (990, 1000), "airTemperatureAt2M")}
+VERIFYING = (300, 0.5, 0.0, (150, 1000), "airTemperature")
 
 
-def write_sensor(path, case, name):
-    """One obsout file with the members' HofX."""
-    number, error, bias, levels, variable = SENSORS[name]
+def write_sensor(path, case, name, hour=base.OBS_HOUR, settings=None):
+    """One obsout file with the members' HofX ``hour`` hours into the forecast."""
+    number, error, bias, levels, variable = settings or SENSORS[name]
     rng = case.rng
     lat, lon = rng.uniform(*base.LAT, number), rng.uniform(*base.LON, number)
     pressure = np.exp(rng.uniform(*np.log(levels), number))
-    hofx = np.stack([case.anomalies(i, lat, lon, pressure, base.OBS_HOUR)[0] for i in range(case.n_member + 1)]) + 280
+    hofx = np.stack([case.anomalies(i, lat, lon, pressure, hour)[0] for i in range(case.n_member + 1)]) + 280
     obs = hofx[-1] + bias + error * rng.standard_normal(number)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with h5py.File(path, "w") as f:
@@ -74,18 +76,25 @@ def run_cycles(out, lat, lon, n_cycle, n_member):
         for name in SENSORS:
             write_sensor(os.path.join(folder, "dbOut", f"obsout_da_{name}.h5"), case, name)
 
-        def error_after(sensors, output):
+        write_sensor(os.path.join(folder, "dbOut", "verify_sondes.h5"), case, "sondes", LEAD, VERIFYING)
+
+        def error_after(sensors, output, **options):
             run_efso(EfsoConfig(
                 method="preemptive", forecast_file=os.path.join(folder, "mem{:03d}", "mpasout.nc"),
                 n_member=n_member, verification_file=truth, grid_file=truth,
                 obs_files=[os.path.join(folder, "dbOut", "obsout_da_{obs}.h5")],
                 sensors={name: {"variables": [SENSORS[name][4]]} for name in sensors},
                 horizontal_cutoff_km=900.0, vertical_cutoff_lnp=1.0, advection_factor=1.0,
-                hours_after_obs=LEAD - base.OBS_HOUR, output_file=output, n_processes=1, verbose=False, overwrite=True))
+                hours_after_obs=LEAD - base.OBS_HOUR, output_file=output, n_processes=1, verbose=False, overwrite=True,
+                **options))
             with nc4.Dataset(output) as ds:
                 return ds.error_analysis
 
         complete = error_after(list(SENSORS), efso_file(out, "exp", init))
+        error_after(list(SENSORS), efso_file(out, "exp_observations", init), verify_against="observations",
+                    background_forecast=os.path.join(folder, "mem{:03d}", "mpasout.nc"),
+                    verify_obs_files=[os.path.join(folder, "dbOut", "verify_{obs}.h5")],
+                    verify_sensors={"sondes": {"variables": ["airTemperature"]}})
         for name in SENSORS:
             without = [other for other in SENSORS if other != name]
             denial[name].append(complete - error_after(without, os.path.join(folder, f"without_{name}.nc")))
@@ -113,6 +122,23 @@ def draw_denial(out, config, denial):
     plt.close(fig)
 
 
+def draw_verification(out, config):
+    """Impacts verified against the true state and against observations."""
+    state = read_impacts(config)
+    observed = read_impacts(dict(config, experiment="exp_observations"))
+    fig, ax = plt.subplots(figsize=(5.2, 4.4), constrained_layout=True)
+    for name, color, marker in zip(SENSORS, ("#2a78d6", "#eb6834", "#1baf7a"), "os^"):
+        x, y = ([impact[source == name].sum() for source, _, _, impact in cycles] for cycles in (state, observed))
+        ax.plot(x, y, marker, color=color, ms=7, mec="white", mew=0.8, ls="none", label=name)
+    ax.axhline(0, color="0.6", lw=0.8, zorder=0)
+    ax.axvline(0, color="0.6", lw=0.8, zorder=0)
+    ax.set(xlabel="Verified against the true state (J/kg)", ylabel="Verified against sondes (misfit)",
+           title="EFSO per cycle with two references")
+    ax.legend(loc="upper left")
+    fig.savefig(os.path.join(out, "figures", "efso_verification.png"), dpi=200)
+    plt.close(fig)
+
+
 def main(argv=None):
     """Run the case; returns the data-denial impacts."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -130,6 +156,7 @@ def main(argv=None):
               "map_bin_width": 2.5}
     run_plots(config)
     draw_denial(out, config, denial)
+    draw_verification(out, config)
     print(f"Figures in {os.path.join(out, 'figures')}")
     return denial
 

@@ -31,6 +31,13 @@ set -o pipefail
 export exp_name=exp_letkf
 export method=ensemble                 # ensemble | preemptive
 
+# analysis | observations. "observations" reads, with the HofX layout of
+# run_verify_obs_fcst.ksh (<exp>/HofX/<init>/f<HHH>/dbOut/obsout_hofx_<obs>.h5):
+#   ensemble:   the next cycle's background obsout (forecast_length must equal
+#               cycling_interval) and the HofX of the forecast from T-cycling
+#   preemptive: the HofX of the MEMBERS of the forecast from T-cycling
+export verify_against=analysis
+
 export ini_date=2024091706
 export end_date=2024092700
 export cycling_interval=6
@@ -58,6 +65,12 @@ set -u
 
 file_date() { date -d "$1" "+%Y-%m-%d_%H.00.00"; }
 
+if [[ "${verify_against}" == "observations" && "${method}" == "ensemble" && \
+      ${forecast_length} -ne ${cycling_interval} ]]; then
+    echo "ERROR: verify_against=observations with method=ensemble needs forecast_length = cycling_interval"
+    exit 1
+fi
+
 idate=${ini_date}
 
 while [[ ${idate} -le ${end_date} ]]; do
@@ -81,11 +94,26 @@ while [[ ${idate} -le ${end_date} ]]; do
         analysis_obs="null"
     fi
 
+    verify_obs="null"
+    verify_background="null"
+    if [[ "${verify_against}" == "observations" ]]; then
+        lead=$(printf '%03d' $((forecast_length + cycling_interval)))
+        older="${main_dir}/${exp_name}/HofX/${previous}/f${lead}/dbOut/obsout_hofx_{obs}.h5"
+        if [[ "${method}" == "ensemble" ]]; then
+            verify_obs="[${main_dir}/${exp_name}/CyclingDA/${verify}/dbOut/obsout_da_{obs}.h5]"
+            verify_background="[${older}]"
+        else
+            verify_obs="[${older}]"
+        fi
+    fi
+
     mkdir -p "${run_dir}"
     cd "${run_dir}"
     echo "Analysis ${idate}, verification ${verify}"
 
-    # Double quotes, because "{" is special inside a YAML list.
+    # Paths in a YAML list need quotes, because "{" is special there.
+    quoted() { echo "$1" | sed 's#\[\(.*\)\]#["\1"]#'; }
+
     sed -e "s#^method: ensemble#method: ${method}#" \
         -e "s#^forecast_file: forecastFile#forecast_file: ${members}#" \
         -e "s#^n_member: nMember#n_member: ${nMember}#" \
@@ -93,7 +121,10 @@ while [[ ${idate} -le ${end_date} ]]; do
         -e "s#^background_forecast: backgroundFile#background_forecast: ${from_background}#" \
         -e "s#^grid_file: gridFile#grid_file: ${verification}#" \
         -e "s#^obs_files: .obsFile.#obs_files: [\"${obs}.h5\"]#" \
-        -e "s#^analysis_obs_files: .analysisObsFile.#analysis_obs_files: $(echo ${analysis_obs} | sed 's#\[\(.*\)\]#["\1"]#')#" \
+        -e "s#^analysis_obs_files: .analysisObsFile.#analysis_obs_files: $(quoted "${analysis_obs}")#" \
+        -e "s#^verify_against: analysis#verify_against: ${verify_against}#" \
+        -e "s#^verify_obs_files: null#verify_obs_files: $(quoted "${verify_obs}")#" \
+        -e "s#^verify_background_files: null#verify_background_files: $(quoted "${verify_background}")#" \
         -e "s#^hours_after_obs: hoursAfterObs#hours_after_obs: ${forecast_length}#" \
         -e "s#^output_file: outputFile#output_file: ${run_dir}/efso.$(file_date "${now}").nc#" \
         -e "s#^summary_file: summaryFile#summary_file: ${run_dir}/efso_summary.csv#" \

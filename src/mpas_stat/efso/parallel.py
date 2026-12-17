@@ -1,6 +1,7 @@
 """Parallel sums over independent work items: MPI ranks, processes on one
 node, or both."""
 
+import mmap
 import multiprocessing
 import os
 import warnings
@@ -8,7 +9,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-_CONTEXT = None             # set before the workers are forked, so large arrays are shared
+_STATE = None               # set before the workers are forked, so that they share it
 
 
 def _single_thread_blas():
@@ -20,16 +21,15 @@ def _single_thread_blas():
         pass
 
 
-def _call(func, items):
-    return func(_CONTEXT, items)
+def _call(i):
+    func, context, parts, arrays = _STATE
+    func(context, parts[i], arrays[i])
 
 
-def _add(total, part):
-    if total is None:
-        return [np.array(a) for a in part]
-    for a, b in zip(total, part):
-        a += b
-    return total
+def _shared_array(shape):
+    """Zeros in memory that forked processes share."""
+    size = int(np.prod(shape)) * 8
+    return np.frombuffer(mmap.mmap(-1, max(size, 8)), dtype=np.float64, count=size // 8).reshape(shape)
 
 
 class Runner:
@@ -52,19 +52,25 @@ class Runner:
             if MPI.COMM_WORLD.size > 1:
                 self.comm, self.rank, self.size = MPI.COMM_WORLD, MPI.COMM_WORLD.rank, MPI.COMM_WORLD.size
 
-    def sum(self, func, context, items):
-        """``func(context, items_subset)`` returns a list of arrays; the
-        result is their sum over all subsets, on every rank."""
+    def sum(self, func, context, items, shapes, separate=False):
+        """Sum over all items, on every rank.
+
+        ``func(context, subset, out)`` adds the contribution of some items to
+        the arrays ``out`` (of ``shapes``, initially zero). With ``separate``
+        every item writes only its own part of the arrays, so the processes
+        of a rank can share one copy.
+        """
         mine = list(items)[self.rank::self.size]
-        total, error = None, None
+        arrays, error = None, None
         try:
-            # An empty share still has to return arrays of the right shape.
             parts = [mine[i::self.n_processes] for i in range(self.n_processes)]
-            parts = [part for part in parts if part] or [[]]
-            if len(parts) == 1:
-                total = _add(None, func(context, parts[0]))
+            parts = [part for part in parts if part]
+            if len(parts) < 2:
+                arrays = [np.zeros(shape) for shape in shapes]
+                if parts:
+                    func(context, parts[0], arrays)
             else:
-                total = self._pool(func, context, parts)
+                arrays = self._fork(func, context, parts, shapes, separate)
         except Exception as exc:                    # every rank must learn of a failure
             if self.comm is None:
                 raise
@@ -74,24 +80,31 @@ class Runner:
             if errors:
                 raise RuntimeError("; ".join(errors))
             from mpi4py import MPI
-            for a in total:
+            for a in arrays:
                 flat = a.reshape(-1)
                 for lo in range(0, flat.size, 2**27):       # stay below MPI's 32-bit counts
                     self.comm.Allreduce(MPI.IN_PLACE, flat[lo:lo + 2**27], op=MPI.SUM)
-        return total
+        return arrays
 
-    def _pool(self, func, context, parts):
-        global _CONTEXT
-        _CONTEXT = context
-        total = None
+    def _fork(self, func, context, parts, shapes, separate):
+        """Run the parts in forked processes that write to shared memory, so
+        that neither the context nor the results are copied between them."""
+        global _STATE
+        first = [_shared_array(shape) for shape in shapes]
+        arrays = [first if separate or i == 0 else [_shared_array(shape) for shape in shapes]
+                  for i in range(len(parts))]
+        _STATE = (func, context, parts, arrays)
         try:
             with warnings.catch_warnings():
                 # The parent has only BLAS threads, which are idle here.
                 warnings.filterwarnings("ignore", message=".*multi-threaded.*fork.*")
                 with ProcessPoolExecutor(len(parts), mp_context=multiprocessing.get_context("fork"),
                                          initializer=_single_thread_blas) as pool:
-                    for part in pool.map(_call, [func] * len(parts), parts):
-                        total = _add(total, part)
+                    list(pool.map(_call, range(len(parts))))
         finally:
-            _CONTEXT = None
-        return total
+            _STATE = None
+        if not separate:
+            for other in arrays[1:]:
+                for a, b in zip(first, other):
+                    a += b
+        return first

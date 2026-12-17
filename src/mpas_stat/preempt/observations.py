@@ -10,6 +10,7 @@ import h5py
 import numpy as np
 
 from ..obs.common import resolve_statistics_settings
+from ..obs.matching import observation_keys
 from ..obs.reader import _HOFX_IS_INNOVATION, _resolve_h5_path, load_observation_data
 from ..obs.sensor_config import LATITUDE, get_obs_config, source_obs_name
 
@@ -30,6 +31,7 @@ class ObsVector:
     names: list                 # "<sensor>:<variable>"
     hofx_analysis: Optional[np.ndarray] = None      # (nobs, N) analysis perturbations
     peak_level: Optional[np.ndarray] = None         # radiances: levels below the top, NaN = unknown
+    departure_background: Optional[np.ndarray] = None   # EFSO verification: see load_verifying
 
 
 def standard_pressure(height_km):
@@ -59,9 +61,12 @@ def _analysis_members(path, sensor, variable, bin_method, data, n_member, settin
     analysis = load_observation_data(path, sensor, variable, bin_method, 0, n_member, settings) if path else None
     if analysis is None or analysis["members"] is None:
         return None
-    if len(analysis["lat"]) != len(data["lat"]) or not np.allclose(analysis["lat"], data["lat"], atol=1e-3):
-        raise ValueError(f"{path} does not hold the same observations as the background file")
-    return analysis["members"]
+    # The two files may store the observations in a different order.
+    _, here, there = np.intersect1d(observation_keys(data), observation_keys(analysis),
+                                    assume_unique=True, return_indices=True)
+    members = np.full((n_member, len(data["lat"])), np.nan)
+    members[:, here] = analysis["members"][:, there]
+    return members
 
 
 def _peak_levels(path, channel, n_obs):
@@ -83,7 +88,8 @@ def load_observations(config, logger) -> ObsVector:
     ydiag_files = getattr(config, "ydiag_files", None)
     settings = dict(resolve_statistics_settings({}), return_members=True, ensemble_diagnostics=False)
     parts = {key: [] for key in ("lat", "lon", "lnp", "departure", "error", "hofx_pert",
-                                 "h_cutoff", "v_cutoff", "source", "hofx_analysis", "peak_level")}
+                                 "h_cutoff", "v_cutoff", "source", "hofx_analysis", "peak_level",
+                                 "departure_background")}
     names = []
     for i_file, template in enumerate(config.obs_files):
         for sensor, options in config.sensor_options().items():
@@ -128,6 +134,10 @@ def load_observations(config, logger) -> ObsVector:
                 good = ((qc == 0) & np.all(np.isfinite(members), axis=0)
                         & np.isfinite(departure) & (np.abs(departure) < 1.0e30)
                         & np.isfinite(data["obserr"]))
+                other = None
+                if getattr(config, "paired_departure", None) is not None:
+                    other = config.paired_departure(template, sensor, variable, data)
+                    good &= np.isfinite(other)
                 if after is not None:
                     good &= np.all(np.isfinite(after), axis=0)
                 if sensor_config.bin_method != LATITUDE and v_cutoff:
@@ -152,6 +162,7 @@ def load_observations(config, logger) -> ObsVector:
                     ("source", np.full(count, names.index(name))),
                     ("hofx_analysis", None if after is None else (after - after.mean(axis=0)).T[good]),
                     ("peak_level", peak[good]),
+                    ("departure_background", None if other is None else other[good]),
                 ):
                     if value is not None:
                         parts[key].append(np.asarray(value))

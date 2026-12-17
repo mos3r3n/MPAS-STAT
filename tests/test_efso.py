@@ -109,6 +109,52 @@ class EfsoCase(unittest.TestCase):
         out.update(kw)
         return out
 
+    @classmethod
+    def write_verifying(cls):
+        """Verifying observations 6 h later: members' HofX from the background
+        and from the (linear, not localized) analysis, with one observation
+        rejected in each file and different orders."""
+        if os.path.exists(os.path.join(cls.root, "vb_sondes.h5")):
+            return
+        rng = np.random.default_rng(21)
+        n = cls.n_verifying = 50
+        cls.v_error = rng.uniform(0.3, 1.0, n)
+        hofx = rng.standard_normal((n, N_MEMBER)) + 280
+        truth = hofx.mean(1) + rng.standard_normal(n)
+        y = hofx - hofx.mean(1, keepdims=True)
+        pa = np.linalg.inv((N_MEMBER - 1) * np.eye(N_MEMBER) + cls.y.T @ (cls.y / cls.error[:, None] ** 2))
+        value, vector = np.linalg.eigh((N_MEMBER - 1) * pa)
+        w = (vector * np.sqrt(value)) @ vector.T
+        after = hofx.mean(1, keepdims=True) + y @ (w + (pa @ cls.y.T @ (cls.d / cls.error**2))[:, None])
+        cls.v = dict(y=y @ w, d_b=truth - hofx.mean(1), d_a=truth - after.mean(1))
+        lat, lon, p = rng.uniform(0, 12, n), rng.uniform(100, 115, n), rng.uniform(250, 950, n)
+        order = rng.permutation(n)
+
+        def write(name, members, rows, rejected, single=False):
+            qc = np.zeros(n)
+            qc[rejected] = 12
+            with h5py.File(os.path.join(cls.root, f"{name}_sondes.h5"), "w") as f:
+                f["ObsType"] = np.full(n, 120)
+                for key, value in (("latitude", lat), ("longitude", lon), ("pressure", p * 100)):
+                    f[f"MetaData/{key}"] = value[rows]
+                groups = [("ObsValue", truth), ("ObsError", cls.v_error), ("EffectiveQC0", qc)]
+                groups += [("hofx", members.mean(1))] if single else \
+                    [("ombg", truth - members.mean(1))] + [(f"hofx0_{k + 1}", members[:, k]) for k in range(N_MEMBER)]
+                for group, value in groups:
+                    f[f"{group}/airTemperature"] = value[rows]
+
+        write("vb", hofx, np.arange(n), [3])
+        write("va", after, np.arange(n), [3])
+        write("vmean", hofx, order, [7], single=True)
+
+    def observation_options(self, **kw):
+        self.write_verifying()
+        out = dict(verify_against="observations", background_forecast=os.path.join(self.root, "truth.nc"),
+                   verify_obs_files=[os.path.join(self.root, "vb_{obs}.h5")],
+                   verify_sensors={"sondes": {"variables": ["airTemperature"]}})
+        out.update(kw)
+        return out
+
     def run_case(self, name, **kw):
         run_efso(EfsoConfig(**self.options(name, **kw)))
         with nc4.Dataset(os.path.join(self.root, f"{name}.nc")) as ds:
@@ -173,6 +219,43 @@ class TestEfso(EfsoCase):
         preemptive, _ = self.run_case("pre_wide", **wide)
         np.testing.assert_allclose(preemptive, impact, atol=2e-3 * np.abs(impact).max())
 
+    def test_observations_impacts_add_up(self):
+        for name, kw in (("obs", {}), ("obs_source", {"verify_weighting": "source"}),
+                         ("obs_fixed", {"advection_factor": 0.0, "background_forecast": None})):
+            with self.subTest(name):
+                impact, actual = self.run_case(name, **self.observation_options(**kw))
+                self.assertEqual(impact.shape, (1, N_OBS))
+                np.testing.assert_allclose(impact.sum(), actual.sum(), rtol=1e-5)
+                self.assertGreater(abs(actual.sum()), 1e-4)
+
+    def test_observations_match_the_explicit_formula(self):
+        # Hu et al. (2025), with the factor 1/2 and the mean over the
+        # verifying observations, which passed QC in both files.
+        wide = dict(horizontal_cutoff_km=0.0, vertical_cutoff_lnp=0.0)
+        impact, actual = self.run_case("obs_ens", method="ensemble", **wide, **self.observation_options(
+            verify_obs_files=[os.path.join(self.root, "va_{obs}.h5")],
+            verify_background_files=[os.path.join(self.root, "vmean_{obs}.h5")],
+            analysis_obs_files=[os.path.join(self.root, "ana_{obs}.h5")]))
+        keep = np.setdiff1d(np.arange(self.n_verifying), [3, 7])
+        v, r = {k: a[keep] for k, a in self.v.items()}, self.v_error[keep] ** 2
+        energy = v["y"].T @ (-(v["d_a"] + v["d_b"]) / r) * 0.5 / len(keep)
+        expected = (self.d / self.error**2) * (self.y_analysis @ energy) / (N_MEMBER - 1)
+        np.testing.assert_allclose(impact[0], expected, atol=1e-5 * np.abs(expected).max())
+        np.testing.assert_allclose(actual, 0.5 * np.mean((v["d_a"] ** 2 - v["d_b"] ** 2) / r), rtol=1e-5)
+        np.testing.assert_allclose(impact.sum(), actual.sum(), rtol=1e-4)           # linear, so exact
+
+    def test_analysis_files_may_be_in_another_order(self):
+        paths = dict(method="ensemble", background_forecast=os.path.join(self.root, "truth.nc"))
+        first, _ = self.run_case("order_a", analysis_obs_files=[os.path.join(self.root, "ana_{obs}.h5")], **paths)
+        rows = np.random.default_rng(2).permutation(N_OBS)
+        with h5py.File(os.path.join(self.root, "ana_aircraft.h5")) as src, \
+                h5py.File(os.path.join(self.root, "shuffled_aircraft.h5"), "w") as dst:
+            for group in src:
+                for name in src[group]:
+                    dst[f"{group}/{name}"] = src[f"{group}/{name}"][:][rows]
+        second, _ = self.run_case("order_b", analysis_obs_files=[os.path.join(self.root, "shuffled_{obs}.h5")], **paths)
+        np.testing.assert_allclose(second, first, atol=1e-12)
+
     def test_parallel_runs_agree(self):
         serial, _ = self.run_case("serial")
         pooled, _ = self.run_case("pooled", n_processes=3)
@@ -230,7 +313,7 @@ class TestEfsoTestCase(unittest.TestCase):
         spec.loader.exec_module(case)
         with tempfile.TemporaryDirectory() as out:
             denial = case.main(["--out", out, "--quick"])
-            for figure in ("efso_summary.png", "efso_map.png", "efso_denial.png"):
+            for figure in ("efso_summary.png", "efso_map.png", "efso_denial.png", "efso_verification.png"):
                 self.assertTrue((Path(out) / "figures" / figure).is_file(), figure)
             totals = {name: 0.0 for name in denial}
             for path in (Path(out) / "exp" / "EFSO").glob("*/*.nc"):
@@ -259,7 +342,9 @@ class TestEfsoConfig(unittest.TestCase):
         EfsoConfig(**good).validate()
         for kw in ({"method": "adjoint"}, {"method": "ensemble"}, {"n_member": 1}, {"forecast_file": "a.nc"},
                    {"ydiag_files": ["a", "b"]}, {"hours_after_obs": None}, {"target_region": [0, 1]},
-                   {"sensors": {"sfc": {"cutoff": 1}}}):
+                   {"sensors": {"sfc": {"cutoff": 1}}}, {"verify_against": "radar"},
+                   {"verify_against": "observations"},
+                   {"verify_against": "observations", "verify_obs_files": ["a"]}):
             with self.subTest(**kw), self.assertRaises(ValueError):
                 EfsoConfig(**{**good, **kw}).validate()
 

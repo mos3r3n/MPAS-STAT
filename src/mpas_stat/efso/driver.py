@@ -7,7 +7,8 @@ analysis and from the background, in an energy norm ``C``,
     J = 1/2 (e_a' C e_a - e_b' C e_b) = 1/2 (e_a - e_b)' C (e_a + e_b),
 
 and ``e_a - e_b`` is written as the LETKF's weighted sum over observations
-(Kalnay et al. 2012). Negative impacts are beneficial.
+(Kalnay et al. 2012). Negative impacts are beneficial. The error can also be
+measured against later observations (:func:`compute_efso_observations`).
 
 The work is organized by local analysis, not by observation. Energy terms
 of all cells are first gathered on the coarse grid where the LETKF weights
@@ -44,6 +45,7 @@ from ..preempt.weights import (
 )
 from .config import EfsoConfig
 from .parallel import Runner
+from .verification import load_verifying
 
 TERMS = ["KE", "PE", "ME"]              # kinetic, potential (T and Ps), moist
 FIELDS = ["U", "V", "T", "Qv", "Ps"]    # Qv in kg/kg here
@@ -140,41 +142,33 @@ class PointGrid:
 # ---------------------------------------------------------------------------
 # Work shares (module-level functions, so that worker processes can run them)
 # ---------------------------------------------------------------------------
-def _sum_states(ctx, members):
+def _sum_states(ctx, members, out):
     """Sum of the member states."""
-    fields, ps, lnp = (np.zeros(shape) for shape in ctx.shapes)
     for k in members:
-        state = read_state(ctx.template.format(k + 1))
-        fields += state[0]
-        ps += state[1]
-        lnp += state[2]
-    return [fields, ps, lnp]
+        for total, value in zip(out, read_state(ctx.template.format(k + 1))):
+            total += value
 
 
-def _mean_weight_share(ctx, points):
+def _mean_weight_share(ctx, points, out):
     """LETKF mean weights (npoint, nlevel, N) of some points."""
-    out = np.zeros((len(ctx.grid.lat), len(ctx.grid.levels), ctx.obs.hofx_pert.shape[1]))
-    if points:
-        center = (None, None) if ctx.center is None else (ctx.center[0][points], ctx.center[1][points])
-        out[points] = compute_weights(ctx.obs, ctx.grid.lat[points], ctx.grid.lon[points], ctx.grid.levels,
-                                      mean_only=True, center_lat=center[0], center_lon=center[1]).values
-    return [out]
+    center = (None, None) if ctx.center is None else (ctx.center[0][points], ctx.center[1][points])
+    out[0][points] = compute_weights(ctx.obs, ctx.grid.lat[points], ctx.grid.lon[points], ctx.grid.levels,
+                                     mean_only=True, center_lat=center[0], center_lon=center[1]).values
 
 
-def _increment_share(ctx, members):
+def _increment_share(ctx, members, out):
     """Mean increment of the forecast, summed over some members."""
-    fields, ps = np.zeros(ctx.shapes[0]), np.zeros(ctx.shapes[1])
+    fields, ps = out
     for k in members:
         state = read_state(ctx.template.format(k + 1))
         fields += (state[0] - ctx.background[0]) * ctx.grid.to_cells(ctx.weights[:, :, k])
         ps += (state[1] - ctx.background[1]) * ctx.grid.to_cells(ctx.weights[:, :, k], surface=True)[:, 0]
-    return [fields, ps]
 
 
-def _energy_share(ctx, members):
+def _energy_share(ctx, members, out):
     """Energy of the members' perturbations against the error sum, gathered
     on the points: (N, npoint, nlevel, nterm)."""
-    out = np.zeros((ctx.n_member, len(ctx.grid.lat), len(ctx.grid.levels), len(TERMS)))
+    out, = out
     for k in members:
         fields, ps, _ = read_state(ctx.template.format(k + 1))
         # Any reference works, because the members' mean is removed later.
@@ -183,13 +177,12 @@ def _energy_share(ctx, members):
             out[k, :, :, term] = ctx.grid.gather(value)
         surface = ((ps - ctx.background[1]) * ctx.gradient[1])[:, None]
         out[k, :, :, 1] += ctx.grid.gather(surface, surface=True)
-    return [out]
 
 
-def _impact_share(ctx, points):
+def _impact_share(ctx, points, out):
     """Observation impacts (nterm, nobs) from some points."""
     obs, n_level, n_member = ctx.obs, len(ctx.grid.levels), ctx.n_member
-    out = np.zeros((len(TERMS), len(obs.lat)))
+    out, = out
     tree = cKDTree(ctx.obs_xyz)
     reach = 2.1 if np.any(obs.h_cutoff <= 0) else float(_chord(obs.h_cutoff.max()))
     factor = obs.departure / obs.error**2
@@ -225,7 +218,6 @@ def _impact_share(ctx, points):
             centers = unit_vectors(ctx.center[0][p], ctx.center[1][p])
             for v in range(n_level):
                 add(p, np.array([v]), centers[v])
-    return [out]
 
 
 # ---------------------------------------------------------------------------
@@ -247,7 +239,7 @@ def _mean_state(runner, config, source, shapes):
     """State from one file, or the mean over a member template."""
     if source.format(1) == source.format(2):
         return list(read_state(source))
-    total = runner.sum(_sum_states, SimpleNamespace(template=source, shapes=shapes), range(config.n_member))
+    total = runner.sum(_sum_states, SimpleNamespace(template=source), range(config.n_member), shapes)
     return [a / config.n_member for a in total]
 
 
@@ -260,33 +252,18 @@ def compute_efso(config: EfsoConfig, obs: ObsVector, grid, runner: Runner, logge
     truth = read_state(config.verification_file)
     shapes = [a.shape for a in truth]
     members_mean = None
-    if config.background_forecast:
+    if config.background_forecast and config.background_forecast != config.forecast_file:
         background = _mean_state(runner, config, config.background_forecast, shapes)
     else:
         background = members_mean = _mean_state(runner, config, config.forecast_file, shapes)
     logger.info("Mean forecast from the background ready")
 
     locate_radiances(obs, cell_xyz, background[2])
-    cutoffs = obs.h_cutoff[obs.h_cutoff > 0]
-    levels = weight_levels(obs.lnp, obs.v_cutoff, config.weight_spacing_lnp)
-    if cutoffs.size:
-        spacing = config.weight_spacing_km if config.weight_spacing_km is not None else 0.25 * float(cutoffs.min())
-        lat, lon, radius = weight_points(cell_lat, cell_lon, spacing)
-    else:
-        lat, lon, radius = cell_lat[:1], cell_lon[:1], 0.0
-    points = PointGrid(lat, lon, levels, radius, cell_lat, cell_lon, background[2])
-    logger.info(f"{len(obs.lat)} observations, {len(lat)} points x {len(levels)} levels, "
-                f"{runner.size} rank(s) x {runner.n_processes} process(es)")
-
-    point_xyz, center = unit_vectors(lat, lon), None
-    if config.advection_factor and cutoffs.size and config.hours_after_obs:
-        u, v = wind_at_points(background[0][0], background[0][1], background[2], cell_xyz, point_xyz, levels)
-        shape = (len(lat), len(levels))
-        center = upstream(np.broadcast_to(lat[:, None], shape), np.broadcast_to(lon[:, None], shape), u, v,
-                          config.advection_factor * config.hours_after_obs)
+    points, point_xyz, center = weight_grid(config, obs, cell_lat, cell_lon, background[2], runner, logger,
+                                            (cell_xyz, background[0][0], background[0][1], background[2]))
 
     ctx = SimpleNamespace(template=config.forecast_file, n_member=config.n_member, method=config.method,
-                          shapes=shapes, grid=points, obs=obs, center=center, point_xyz=point_xyz,
+                          grid=points, obs=obs, center=center, point_xyz=point_xyz,
                           background=background)
 
     # Mean forecast from the analysis.
@@ -297,8 +274,9 @@ def compute_efso(config: EfsoConfig, obs: ObsVector, grid, runner: Runner, logge
     else:
         if members_mean is None:
             members_mean = _mean_state(runner, config, config.forecast_file, shapes)
-        ctx.weights, = runner.sum(_mean_weight_share, ctx, range(len(lat)))
-        increment = runner.sum(_increment_share, ctx, range(config.n_member))
+        ctx.weights, = runner.sum(_mean_weight_share, ctx, range(len(points.lat)),
+                                  [(len(points.lat), len(points.levels), config.n_member)], separate=True)
+        increment = runner.sum(_increment_share, ctx, range(config.n_member), shapes[:2])
         # The weights sum to zero over the members, so the reference
         # subtracted from them does not matter.
         analysis = [background[0] + increment[0], background[1] + increment[1]]
@@ -326,27 +304,111 @@ def compute_efso(config: EfsoConfig, obs: ObsVector, grid, runner: Runner, logge
     ctx.background = [background[0].astype(np.float32), background[1]]
     del truth, analysis, members_mean, weight_3d
 
-    energy, = runner.sum(_energy_share, ctx, range(config.n_member))
-    ctx.energy = energy - energy.mean(axis=0)
-    logger.info("Energy terms gathered")
+    energy, = runner.sum(_energy_share, ctx, range(config.n_member),
+                         [(config.n_member, len(points.lat), len(points.levels), len(TERMS))], separate=True)
     ctx.background = ctx.gradient = None
+    return {"impact": _impacts(ctx, energy, runner, logger), "actual": actual, "terms": TERMS, "units": "J kg-1",
+            "error_background": error[0], "error_analysis": error[1]}
 
+
+def weight_grid(config, obs, target_lat, target_lon, target_lnp, runner, logger, state=None):
+    """Coarse points for targets (cells or verifying observations), their
+    unit vectors, and the moved localization centres (None = not moved).
+
+    ``state`` is (cell unit vectors, u, v, ln(pressure)) of the mean forecast."""
+    cutoffs = obs.h_cutoff[obs.h_cutoff > 0]
+    levels = weight_levels(obs.lnp, obs.v_cutoff, config.weight_spacing_lnp)
+    if cutoffs.size:
+        spacing = config.weight_spacing_km if config.weight_spacing_km is not None else 0.25 * float(cutoffs.min())
+        lat, lon, radius = weight_points(target_lat, target_lon, spacing)
+    else:
+        lat, lon, radius = target_lat[:1], target_lon[:1], 0.0
+    points = PointGrid(lat, lon, levels, radius, target_lat, target_lon, target_lnp)
+    logger.info(f"{len(obs.lat)} observations, {len(lat)} points x {len(levels)} levels, "
+                f"{runner.size} rank(s) x {runner.n_processes} process(es)")
+    point_xyz, center = unit_vectors(lat, lon), None
+    if config.advection_factor and cutoffs.size and config.hours_after_obs:
+        u, v = wind_at_points(state[1], state[2], state[3], state[0], point_xyz, levels)
+        shape = (len(lat), len(levels))
+        center = upstream(np.broadcast_to(lat[:, None], shape), np.broadcast_to(lon[:, None], shape), u, v,
+                          config.advection_factor * config.hours_after_obs)
+    return points, point_xyz, center
+
+
+def _impacts(ctx, energy, runner, logger):
+    """Impacts (nterm, nobs) from the members' gathered energy."""
+    obs, levels = ctx.obs, ctx.grid.levels
+    ctx.energy = energy - energy.mean(axis=0)
+    logger.info("Error terms gathered")
     ctx.obs_xyz = unit_vectors(obs.lat, obs.lon)
     ctx.v_loc = np.ones((len(levels), len(obs.lat)))
     active = np.isfinite(obs.lnp) & (obs.v_cutoff > 0)
     ctx.v_loc[:, active] = gaspari_cohn(levels[:, None] - obs.lnp[None, active], obs.v_cutoff[None, active])
-    impact, = runner.sum(_impact_share, ctx, range(len(lat)))
-    return {"impact": impact, "actual": actual, "error_background": error[0], "error_analysis": error[1]}
+    impact, = runner.sum(_impact_share, ctx, range(len(ctx.grid.lat)), [(energy.shape[3], len(obs.lat))])
+    return impact
 
 
-def summarize(obs: ObsVector, impact) -> List[Dict]:
+def _misfit_share(ctx, members, out):
+    """As :func:`_energy_share`, for the misfit to verifying observations."""
+    verifying = ctx.verifying
+    out, = out
+    for k in members:
+        product = verifying.hofx_pert[:, k] * ctx.gradient
+        for term in range(len(verifying.names)):
+            out[k, :, :, term] = ctx.grid.gather(np.where(verifying.source == term, product, 0.0)[:, None])
+
+
+def compute_efso_observations(config: EfsoConfig, obs: ObsVector, verifying: ObsVector, grid, runner: Runner,
+                              logger) -> Dict:
+    """As :func:`compute_efso`, with the misfit to ``verifying`` observations
+
+        J = 1/2 sum_v weight_v ((H(x) - y_v) / error_v)^2,   sum of weights 1,
+
+    instead of the energy norm. The terms are the verifying sensors and variables."""
+    state = None
+    if config.background_forecast:
+        cell_xyz = unit_vectors(grid[0], grid[1])
+        with nc4.Dataset(config.background_forecast.format(1)) as ds:
+            shape = (len(ds.dimensions["nCells"]), len(ds.dimensions["nVertLevels"]))
+        fields, _, lnp = _mean_state(runner, config, config.background_forecast, [(4, *shape), shape[:1], shape])
+        locate_radiances(obs, cell_xyz, lnp)
+        state = (cell_xyz, fields[0], fields[1], lnp)
+    points, point_xyz, center = weight_grid(config, obs, verifying.lat, verifying.lon, verifying.lnp[:, None],
+                                            runner, logger, state)
+    ctx = SimpleNamespace(n_member=config.n_member, method=config.method, grid=points, obs=obs, center=center,
+                          point_xyz=point_xyz, verifying=verifying)
+
+    # Forecast minus observation, from the background and from the analysis.
+    if config.method == "ensemble":
+        e_b, e_a = -verifying.departure_background, -verifying.departure
+    else:
+        e_b = -verifying.departure
+        weights, = runner.sum(_mean_weight_share, ctx, range(len(points.lat)),
+                                  [(len(points.lat), len(points.levels), config.n_member)], separate=True)
+        e_a = e_b + sum(verifying.hofx_pert[:, k] * points.to_cells(weights[:, :, k])[:, 0]
+                        for k in range(config.n_member))
+    n_term = len(verifying.names)
+    count = np.bincount(verifying.source, minlength=n_term)
+    weight = (1.0 / (n_term * count[verifying.source]) if config.verify_weighting == "source"
+              else np.full(len(verifying.lat), 1.0 / len(verifying.lat)))
+    weight = 0.5 * weight / verifying.error**2
+    ctx.gradient = weight * (e_a + e_b)
+    actual = np.bincount(verifying.source, weight * (e_a**2 - e_b**2), minlength=n_term)
+
+    energy, = runner.sum(_misfit_share, ctx, range(config.n_member),
+                         [(config.n_member, len(points.lat), len(points.levels), n_term)], separate=True)
+    return {"impact": _impacts(ctx, energy, runner, logger), "actual": actual, "terms": verifying.names, "units": "1",
+            "error_background": float(np.sum(weight * e_b**2)), "error_analysis": float(np.sum(weight * e_a**2))}
+
+
+def summarize(obs: ObsVector, impact, terms) -> List[Dict]:
     """Totals by sensor and variable."""
     rows = []
     for i, name in enumerate(obs.names):
         part = impact[:, obs.source == i]
         total = part.sum(axis=0)
         rows.append({"observation": name, "count": part.shape[1],
-                     **{term: float(part[t].sum()) for t, term in enumerate(TERMS)},
+                     **{term: float(part[t].sum()) for t, term in enumerate(terms)},
                      "total": float(total.sum()), "per_observation": float(total.mean()),
                      "beneficial_percent": float(100.0 * np.mean(total < 0))})
     return rows
@@ -358,13 +420,14 @@ def write_efso(config: EfsoConfig, obs: ObsVector, result: Dict) -> None:
     partial = config.output_file + ".partial"
     with nc4.Dataset(partial, "w") as ds:
         ds.setncatts({"title": "Ensemble forecast sensitivity to observations", "method": config.method,
+                      "verify_against": config.verify_against,
                       "hours_after_obs": float(config.hours_after_obs or 0.0),
                       "error_background": result["error_background"], "error_analysis": result["error_analysis"],
                       "comment": "impact < 0: the observation reduced the forecast error"})
         ds.createDimension("observation", len(obs.lat))
-        ds.createDimension("term", len(TERMS))
+        ds.createDimension("term", len(result["terms"]))
         ds.createDimension("source", len(obs.names))
-        ds.createVariable("term", str, ("term",))[:] = np.array(TERMS, dtype=object)
+        ds.createVariable("term", str, ("term",))[:] = np.array(result["terms"], dtype=object)
         ds.createVariable("source_name", str, ("source",))[:] = np.array(obs.names, dtype=object)
         for name, value, units in (("latitude", obs.lat, "degrees_north"), ("longitude", obs.lon, "degrees_east"),
                                    ("pressure", np.exp(obs.lnp), "hPa"), ("departure", obs.departure, ""),
@@ -374,10 +437,10 @@ def write_efso(config: EfsoConfig, obs: ObsVector, result: Dict) -> None:
             var[:] = value
         ds.createVariable("source", "i4", ("observation",), zlib=True)[:] = obs.source
         var = ds.createVariable("impact", "f8", ("term", "observation"), zlib=True)
-        var.units = "J kg-1"
+        var.units = result["units"]
         var[:] = result["impact"]
         var = ds.createVariable("actual_change", "f8", ("term",))
-        var.units = "J kg-1"
+        var.units = result["units"]
         var[:] = result["actual"]
     os.replace(partial, config.output_file)
 
@@ -400,13 +463,19 @@ def run_efso(config: EfsoConfig) -> None:
     grid = (lat, (lon + 180.0) % 360.0 - 180.0, area)
 
     obs = load_observations(config, logger)
-    result = compute_efso(config, obs, grid, runner, logger)
+    if config.verify_against == "observations":
+        verifying = load_verifying(config, logger)
+        result = compute_efso_observations(config, obs, verifying, grid, runner, logger)
+    else:
+        result = compute_efso(config, obs, grid, runner, logger)
     if runner.rank:
         return
     write_efso(config, obs, result)
-    rows = summarize(obs, result["impact"])
+    unit = "J/kg" if config.verify_against == "analysis" else "(misfit)"
+    rows = summarize(obs, result["impact"], result["terms"])
     for row in rows:
-        logger.info("{observation}: n={count}, impact {total:.3g} J/kg, {beneficial_percent:.0f}% beneficial".format(**row))
+        logger.info("{observation}: n={count}, impact {total:.3g} {unit}, "
+                    "{beneficial_percent:.0f}% beneficial".format(unit=unit, **row))
     if config.summary_file:
         os.makedirs(os.path.dirname(os.path.abspath(config.summary_file)), exist_ok=True)
         with open(config.summary_file, "w", newline="") as f:
@@ -414,5 +483,5 @@ def run_efso(config: EfsoConfig) -> None:
             writer.writeheader()
             writer.writerows([{k: f"{v:.6g}" if isinstance(v, float) else v for k, v in row.items()} for row in rows])
     actual, estimate = result["actual"].sum(), result["impact"].sum()
-    logger.info(f"Change of forecast error: actual {actual:.4g} J/kg, sum of impacts {estimate:.4g} J/kg")
+    logger.info(f"Change of forecast error: actual {actual:.4g}, sum of impacts {estimate:.4g} {unit}")
     logger.info(f"Completed EFSO in {time.time() - start_time:.2f} seconds")

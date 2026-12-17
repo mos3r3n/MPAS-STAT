@@ -48,7 +48,44 @@ new forecast has run, and needs fewer files, but its linear assumption covers a
 longer period. The requirements of §6.2 apply: member `i` must be the same model
 run in both inputs.
 
-## 7.3 Running it
+## 7.3 Verifying against observations
+
+`verify_against: observations` replaces the energy norm with the misfit to
+observations valid at the verification time (Sommer and Weissmann 2016; Hu et al.
+2025):
+
+```
+J = ½ Σ_v w_v [ (H(x) − y_v) / σ_v ]²,     Σ_v w_v = 1
+```
+
+The impact formulas of §7.1 stay the same, with the members' HofX at the
+verifying observations in place of `X(V)`. The result has no unit: −0.01 means that
+the mean squared normalized misfit fell by 0.02. The `term` dimension of the output
+holds the verifying sensors and variables, so you can see *what* each observation
+improved. Multiply by twice the number of verifying observations to compare with
+formulas that use a plain sum.
+
+| Input | `ensemble` | `preemptive` |
+|---|---|---|
+| `verify_obs_files` | members' HofX of the forecast from the analysis. For a forecast of one cycle this is the **next cycle's background obsout file**, so no extra run is needed | members' HofX of the forecast from the previous cycle |
+| `verify_background_files` | HofX of the mean forecast from the background | not needed |
+| `background_forecast` | for the mean wind, if `advection_factor` > 0 | the same |
+
+Only observations that passed QC in both files are used, matched by position,
+level and time.
+
+- **Why.** The analysis shares the model's errors, which makes observations look too
+  beneficial at short lead times (Kotsuki et al. 2019). Observations do not, and they
+  can be the quantities that matter, such as 2-m temperature or wind.
+- **Watch out.** The score only covers the places, levels and variables that are
+  observed. A bias that the assimilated and verifying observations share still looks
+  like a benefit, so prefer independent verifying data (e.g. sondes).
+- Dense data dominate the sum. `verify_weighting: source` gives each sensor and
+  variable the same weight.
+- Verifying observations need a pressure or height, so radiances are left out, and
+  so is GNSS-RO. Reflectivity is possible, but its errors are far from Gaussian.
+
+## 7.4 Running it
 
 ```bash
 mpas-stat-efso efso.yaml                          # one node, n_processes
@@ -71,18 +108,20 @@ On one core, for 655,362 cells, 55 levels, 80 members and 200,000 observations
 impacts 0.3 minutes (`ensemble`) or 1.7 minutes (`preemptive`).
 
 - Reading the members usually dominates. Use up to one rank or process per member.
-- The processes of a rank share its arrays; ranks do not. Prefer a few ranks per
+- The processes of a rank share its arrays and write their results to shared memory;
+  ranks do not. Prefer a few ranks per
   node with several processes each.
 - Set `OMP_NUM_THREADS=1`.
 
-## 7.4 Output
+## 7.5 Output
 
 `efso.<date>.nc` holds, for each observation, its position, departure, error,
 source (`sensor:variable`) and `impact(term, observation)` in J/kg, together with
-`actual_change(term)`. The log compares the sum of the impacts with the actual
+`actual_change(term)`. With `verify_against: observations` the terms are the
+verifying sensors and variables, and there is no unit (§7.3). The log compares the sum of the impacts with the actual
 change. `summary_file` lists totals by sensor and variable.
 
-## 7.5 Test case
+## 7.6 Test case
 
 ```bash
 python examples/efso/synthetic_case.py --out efso_case          # about 1 minute
@@ -112,13 +151,26 @@ not measure the same thing: EFSO splits the impact with all observations present
 while denial lets the others make up for the missing ones. Use EFSO to find
 suspicious data, and data denial to confirm.
 
+```{figure} ../gallery/efso_verification.png
+:width: 55%
+
+The same impacts verified against the true state (energy norm) and against 300
+independent sonde temperatures at 12 h.
+```
+
+Both references agree on the sondes and aircraft, but against sondes the biased `sfc`
+data look almost neutral. In this case they do their damage through the moisture
+field (+1.8 J/kg, and nothing for temperature), and sonde *temperatures* cannot see
+that. Verified against temperatures between 1000 and 850 hPa only, `sfc` is harmful
+again. Choose verifying data that cover the variables and levels you care about.
+
 ```{figure} ../gallery/efso_map.png
 :width: 95%
 
 Impact summed in boxes, from `mpas-stat-efso-plot`.
 ```
 
-## 7.6 Interpreting the results
+## 7.7 Interpreting the results
 
 - Even good observations are beneficial only part of the time, often little more
   than half. Judge averages over many cycles, not single values.
@@ -130,13 +182,14 @@ Impact summed in boxes, from `mpas-stat-efso-plot`.
   function). Without them they are localized only horizontally.
 - GNSS-RO is not supported (§6.2).
 
-## 7.7 Code map
+## 7.8 Code map
 
 | Module | Role |
 |---|---|
 | `mpas_stat.cli.efso`, `efso_graphics` | Command-line entry points |
 | `mpas_stat.efso.config` | Configuration schema |
 | `mpas_stat.efso.driver` | Energy norm, gathering, impacts, output |
+| `mpas_stat.efso.verification` | Verifying observations, on a common sample |
 | `mpas_stat.efso.parallel` | Sums over MPI ranks and processes |
 | `mpas_stat.efso.plot` | Figures |
 | `mpas_stat.preempt.observations`, `weights` | Shared with §6: observations, localization, weight grid |
@@ -144,5 +197,8 @@ Impact summed in boxes, from `mpas-stat-efso-plot`.
 ## References
 
 - Kalnay, E., Y. Ota, T. Miyoshi and J. Liu, 2012: A simpler formulation of forecast sensitivity to observations: application to ensemble Kalman filters. *Tellus A*, 64, 18462.
+- Hu, G., S. L. Dance, A. Fowler, D. Simonin, J. Waller and coauthors, 2025: On methods for assessment of the value of observations in convection-permitting data assimilation and numerical weather forecasting. *Quart. J. Roy. Meteor. Soc.*, doi:10.1002/qj.4933.
+- Kotsuki, S., K. Kurosawa and T. Miyoshi, 2019: On the properties of ensemble forecast sensitivity to observations. *Quart. J. Roy. Meteor. Soc.*, 145, doi:10.1002/qj.3534.
 - Ota, Y., J. C. Derber, E. Kalnay and T. Miyoshi, 2013: Ensemble-based observation impact estimates using the NCEP GFS. *Tellus A*, 65, 20038.
+- Sommer, M., and M. Weissmann, 2016: Ensemble-based approximation of observation impact using an observation-based verification metric. *Tellus A*, 68, 27885.
 - Yang, S.-C., E. Kalnay, B. Hunt and N. E. Bowler, 2009: Weight interpolation for efficient data assimilation with the local ensemble transform Kalman filter. *Quart. J. Roy. Meteor. Soc.*, 135, 251–262.

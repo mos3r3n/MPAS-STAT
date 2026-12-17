@@ -8,7 +8,6 @@ import yaml
 
 from ..core.timeutils import datetime_to_cycle, datetime_to_datefile, generate_cycles
 from ..graphics.style import _save_fig, apply_pub_style, plt
-from .driver import TERMS
 
 # As in the other comparison figures: blue = improvement, red = degradation.
 _GOOD, _BAD = "#2166AC", "#B2182B"
@@ -26,24 +25,28 @@ def read_impacts(config):
     ``names`` are sensors, or ``sensor:variable`` with ``group_by: variable``."""
     paths, times = config["paths"], config["time"]
     term, by = config.get("term", "total"), config.get("group_by", "sensor")
-    if term != "total" and term not in TERMS:
-        raise ValueError(f"term must be 'total' or one of {TERMS}, got {term!r}")
     if by not in ("sensor", "variable"):
         raise ValueError(f"group_by must be 'sensor' or 'variable', got {by!r}")
-    out = []
+    out, units = [], set()
     for cycle in generate_cycles(times["start"], times["end"], times["interval_hours"]):
         path = efso_file(paths["base_dir"], config["experiment"], cycle)
         if not os.path.exists(path):
             print(f"Missing: {path}")
             continue
         with nc4.Dataset(path) as ds:
-            impact = np.asarray(ds["impact"][:])
-            impact = impact.sum(axis=0) if term == "total" else impact[TERMS.index(term)]
+            impact, terms = np.asarray(ds["impact"][:]), [str(t) for t in ds["term"][:]]
+            if term != "total" and term not in terms:
+                raise ValueError(f"term must be 'total' or one of {terms}, got {term!r}")
+            units.add(getattr(ds, "verify_against", "analysis"))
+            impact = impact.sum(axis=0) if term == "total" else impact[terms.index(term)]
             sources = [str(s) if by == "variable" else str(s).split(":")[0] for s in ds["source_name"][:]]
             out.append((np.array(sources)[np.asarray(ds["source"][:])],
                         np.asarray(ds["latitude"][:]), np.asarray(ds["longitude"][:]), impact))
     if not out:
         raise FileNotFoundError("No EFSO files found for the configured cycles")
+    if len(units) > 1:
+        raise ValueError("The EFSO files mix verification against analyses and against observations")
+    config["_unit"] = "J/kg" if units == {"analysis"} else "misfit"
     return out
 
 
@@ -77,7 +80,8 @@ def plot_summary(statistics, config):
     names = sorted(statistics, key=lambda n: -statistics[n][0, 0])          # most beneficial on top
     y = np.arange(len(names))
     fig, axes = plt.subplots(1, 3, figsize=(11, 1.6 + 0.42 * len(names)), sharey=True, constrained_layout=True)
-    labels = ["Total impact per cycle (J/kg)", "Impact per observation (J/kg)", "Beneficial observations (%)"]
+    unit = config.get("_unit", "J/kg")
+    labels = [f"Total impact per cycle ({unit})", f"Impact per observation ({unit})", "Beneficial observations (%)"]
     for j, (ax, label) in enumerate(zip(axes, labels)):
         value, low, high = np.array([statistics[n][j] for n in names]).T
         reference = 50.0 if j == 2 else 0.0
@@ -93,7 +97,8 @@ def plot_summary(statistics, config):
             ax.ticklabel_format(axis="x", style="sci", scilimits=(-2, 3))
     axes[0].set_yticks(y, names)
     term = config.get("term", "total")
-    fig.suptitle(f"Observation impact on the forecast error ({term} energy): "
+    norm = f"{term} energy" if unit == "J/kg" else f"verified against observations, {term}"
+    fig.suptitle(f"Observation impact on the forecast error ({norm}): "
                  "blue = reduces the error, red = increases it", fontsize=11)
     _save_fig(fig, os.path.join(config["paths"]["out_dir"], "efso_summary"), config)
 
@@ -130,7 +135,7 @@ def plot_maps(cycles, config):
         ax.set_ylabel("Latitude (°)")
     for ax in axes[-1]:
         ax.set_xlabel("Longitude (°)")
-    fig.colorbar(mesh, ax=axes, extend="both", shrink=0.85).set_label("Impact per cycle and box (J/kg)")
+    fig.colorbar(mesh, ax=axes, extend="both", shrink=0.85).set_label(f"Impact per cycle and box ({config.get('_unit', 'J/kg')})")
     _save_fig(fig, os.path.join(config["paths"]["out_dir"], "efso_map"), config)
 
 
