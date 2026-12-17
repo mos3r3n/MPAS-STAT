@@ -165,7 +165,53 @@ restarting the model**: the edge winds `u`, `w` and `rho` are not updated.
 Mixing ratios and rain are kept non-negative. Diagnostics such as `refl10cm`
 are far from Gaussian, so a linear update of them is of doubtful value.
 
-## 6.7 Code map
+## 6.7 Test case
+
+`examples/preempt/synthetic_case.py` makes its own data, runs the update and the
+model-space statistics, and draws the figures below. It needs no input files.
+
+```bash
+python examples/preempt/synthetic_case.py --out preempt_case            # about 3 minutes
+python examples/preempt/synthetic_case.py --out preempt_case --quick    # about 20 seconds
+```
+
+Temperature and moisture anomalies are carried around a vortex in a weak westerly
+flow. The 24 members and the truth have different anomalies and slightly different
+winds. 300 aircraft temperatures at 6 h update the forecasts valid at 6–24 h.
+
+```{figure} ../gallery/preempt_single_observation.png
+:width: 90%
+
+Ensemble-mean temperature increment at 500 hPa from **one** observation (×), 0, 6
+and 12 h later. ○ marks the observed air, moved with the mean wind. Without
+localization the increment is right near the air but has spurious signal everywhere
+else. A fixed localization removes part of the real signal as the air leaves.
+Moving the localization, or taking it from the flow, keeps the signal with the air.
+```
+
+```{figure} ../gallery/preempt_forecast_lead.png
+:width: 95%
+
+`forecast_lead_diff_0d` with all 300 observations: rms percent difference from the
+original forecast, over eight cases. Negative is better.
+```
+
+Every update beats the original forecast, and the gain shrinks with lead time.
+Moving the distance localization helps more as the lead grows. **Here `flow` is not
+the best choice**:
+
+- It has one analysis for the whole domain, while the distance method solves many
+  local ones, so it fits 300 scattered observations less closely.
+- It is overconfident: for T at 6 h its spread is 0.49 K and its rms error 0.75 K,
+  against 0.69 K and 0.65 K for the distance method.
+- It updates Qv less, because the correlation with T is cubed.
+
+For T it loses the least skill with lead time. The ranking depends on the observation
+density, the ensemble size and the settings, none of which were tuned, and the case
+has no convection, model error or radar data. Use it to see how the options behave,
+not to choose between them.
+
+## 6.8 Code map
 
 | Module | Role |
 |---|---|

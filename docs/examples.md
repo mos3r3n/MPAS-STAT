@@ -47,6 +47,7 @@ graphics configurations (`*_graphic_*.yaml`) are separate files.
 |---|---|
 | `01_regional_letkf.yaml` | Update one lead time of an ensemble forecast with the next cycle's observations (`mpas-stat-preempt`), then verify it with `mpas-stat-model`. |
 | `02_flow_localization.yaml` | The same with the flow-dependent localization of Brook, Bishop and Protat (2026). |
+| `synthetic_case.py` | Run the whole chain on synthetic data and draw its figures; needs no input files. |
 
 ## Files
 

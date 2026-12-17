@@ -7,6 +7,7 @@ A small twin experiment (a smooth field advected by a known wind) checks
 the file-level stage, the localization and its advection.
 """
 import csv
+import importlib.util
 import os
 import sys
 import tempfile
@@ -334,6 +335,34 @@ class TestTwinExperiment(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             run_preempt(self.twin.config("none", sensors=["sondes"]))
         self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "none")))
+
+
+class TestSyntheticCase(unittest.TestCase):
+    """The documented test case runs and improves the forecast."""
+
+    def test_quick_case(self):
+        path = ROOT / "examples" / "preempt" / "synthetic_case.py"
+        spec = importlib.util.spec_from_file_location("synthetic_case", path)
+        case = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(case)
+        with tempfile.TemporaryDirectory() as out:
+            case.main(["--out", out, "--quick"])
+            for figure in ("single_observation.png", "forecast_lead_0d/forecast_lead_rms.png",
+                           "forecast_lead_diff_0d/forecast_lead_diff_rms.png"):
+                self.assertTrue((Path(out) / "figures" / figure).is_file(), figure)
+
+            def rms(name, lead):
+                values = []
+                for path in (Path(out) / name / "VerifyModel").glob(f"*/{lead}/*.nc"):
+                    with nc4.Dataset(path) as ds:
+                        values.append(float(ds["T/0D/Global/rms"][...]))
+                self.assertEqual(len(values), 2)
+                return np.sqrt(np.mean(np.square(values)))
+
+            for name in case.EXPERIMENTS:
+                for lead in ("f006", "f012"):
+                    with self.subTest(experiment=name, lead=lead):
+                        self.assertLess(rms(name, lead), 0.9 * rms("fc_original", lead))
 
 
 class TestConfig(unittest.TestCase):

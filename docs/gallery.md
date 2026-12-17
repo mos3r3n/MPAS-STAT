@@ -7,7 +7,8 @@ that explains it and the setting that turns it on.
 Drawn by the current code from **synthetic** data, so the numbers mean
 nothing. Observation space compares a deterministic *Control* with a
 10-member ensemble *Test* over twelve 6-hourly cycles. Model space uses
-the small regional case from the test suite.
+the small regional case from the test suite. The preemptive forecasts come
+from `examples/preempt/synthetic_case.py`.
 ```
 
 ## Observation space
@@ -38,3 +39,10 @@ the small regional case from the test suite.
 | `time_series_0d` | `profiles_1d` | `profile_diff_1d` |
 | [![](gallery/model_lat_lon.png)](guide/model_space.md#cycling) | [![](gallery/model_forecast_lead.png)](guide/model_space.md#extended-forecasts) | [![](gallery/model_forecast_scorecard.png)](guide/model_space.md#extended-forecasts) |
 | `lat_lon_slice_2d` | `forecast_lead_0d` | `forecast_scorecard` |
+
+## Preemptive forecasts
+
+| | |
+|:---:|:---:|
+| [![](gallery/preempt_single_observation.png)](guide/preempt.md#67-test-case) | [![](gallery/preempt_forecast_lead.png)](guide/preempt.md#67-test-case) |
+| Update from one observation | Gain against lead |
