@@ -70,7 +70,7 @@ cycle). `*_graphic_*.yaml` files are for `mpas-stat-graphics` [model_graphics].
 - What the figures look like: [`docs/gallery.md`](../docs/gallery.md).
 
 - All statistics methods and diagnostics: [`docs/guide/methods.md`](../docs/guide/methods.md)
-  (§5.6 Desroziers, §5.7 ensemble reliability).
+  (§6.6 Desroziers, §6.7 ensemble reliability).
 - Obs-space options, scorecard, error tables: [`docs/guide/obs_space.md`](../docs/guide/obs_space.md).
 - Radar product: [`docs/guide/radar.md`](../docs/guide/radar.md).
 - Full annotated templates with every option: `configs/`.

@@ -1,11 +1,22 @@
-# 7. Observation impact (EFSO)
+# 8. Observation impact (EFSO)
 
 Ensemble forecast sensitivity to observations (EFSO) estimates how much each
 assimilated observation reduced or increased the forecast error, without
 rerunning the assimilation (Kalnay et al. 2012). It follows the MPAS-EFSO code of
 Tao Sun (NSF NCAR), rewritten around the local analyses of the LETKF.
 
-## 7.1 Method
+```{admonition} At a glance
+:class: tip
+
+| What | Where |
+|---|---|
+| Commands | `mpas-stat-efso efso.yaml` (or with `mpiexec`), then `mpas-stat-efso-plot -c efso_graphic.yaml` |
+| Templates | `configs/efso_input.yaml`, `configs/efso_graphic.yaml`; example in `examples/efso/` |
+| PBS | `scripts/run_efso.ksh` (all cycles) |
+| Output | `efso.<date>.nc` and a CSV summary (§8.5) |
+```
+
+## 8.1 Method
 
 With `e_a` and `e_b` the errors of the forecasts from the analysis and from the
 background, the change of forecast error in an energy norm `C` is
@@ -32,23 +43,23 @@ the localization. **Negative impact = the observation reduced the error.** The n
 averaged over the target by area and layer mass (T_r = 280 K, p_r = 1000 hPa).
 Impacts are stored separately for the kinetic (KE), potential (PE) and moist (ME) parts.
 
-## 7.2 Which method
+## 8.2 Which method
 
 | | `ensemble` | `preemptive` |
 |---|---|---|
 | Forecast ensemble | from the analysis members | from the previous cycle, the members of `hofx0_<i>` |
 | HofX of the analysis members | needed | not needed |
-| Mean forecast from the analysis | from the members, or a file | computed with the preemptive update (§6), or a file |
+| Mean forecast from the analysis | from the members, or a file | computed with the preemptive update (§7), or a file |
 | Assumption | linear from the analysis on | linear from the previous cycle on |
 | Sum of impacts = actual ΔJ | approximately | exactly, unless `analysis_forecast` is a file |
 
 `ensemble` is the standard choice if you run the analysis ensemble forward.
 `preemptive` (compare "PEFSO", arXiv:2609.12296) answers the question before any
 new forecast has run, and needs fewer files, but its linear assumption covers a
-longer period. The requirements of §6.2 apply: member `i` must be the same model
+longer period. The requirements of §7.2 apply: member `i` must be the same model
 run in both inputs.
 
-## 7.3 Verifying against observations
+## 8.3 Verifying against observations
 
 `verify_against: observations` replaces the energy norm with the misfit to
 observations valid at the verification time (Sommer and Weissmann 2016; Hu et al.
@@ -58,7 +69,7 @@ observations valid at the verification time (Sommer and Weissmann 2016; Hu et al
 J = ½ Σ_v w_v [ (H(x) − y_v) / σ_v ]²,     Σ_v w_v = 1
 ```
 
-The impact formulas of §7.1 stay the same, with the members' HofX at the
+The impact formulas of §8.1 stay the same, with the members' HofX at the
 verifying observations in place of `X(V)`. The result has no unit: −0.01 means that
 the mean squared normalized misfit fell by 0.02. The `term` dimension of the output
 holds the verifying sensors and variables, so you can see *what* each observation
@@ -85,7 +96,7 @@ level and time.
 - Verifying observations need a pressure or height, so radiances are left out, and
   so is GNSS-RO. Reflectivity is possible, but its errors are far from Gaussian.
 
-## 7.4 Running it
+## 8.4 Running it
 
 ```bash
 mpas-stat-efso efso.yaml                          # one node, n_processes
@@ -113,21 +124,21 @@ impacts 0.3 minutes (`ensemble`) or 1.7 minutes (`preemptive`).
   node with several processes each.
 - Set `OMP_NUM_THREADS=1`.
 
-## 7.5 Output
+## 8.5 Output
 
 `efso.<date>.nc` holds, for each observation, its position, departure, error,
 source (`sensor:variable`) and `impact(term, observation)` in J/kg, together with
 `actual_change(term)`. With `verify_against: observations` the terms are the
-verifying sensors and variables, and there is no unit (§7.3). The log compares the sum of the impacts with the actual
+verifying sensors and variables, and there is no unit (§8.3). The log compares the sum of the impacts with the actual
 change. `summary_file` lists totals by sensor and variable.
 
-## 7.6 Test case
+## 8.6 Test case
 
 ```bash
 python examples/efso/synthetic_case.py --out efso_case          # about 1 minute
 ```
 
-The vortex case of §6.7 with three kinds of temperature observation. The `sfc`
+The vortex case of §7.7 with three kinds of temperature observation. The `sfc`
 observations are **2 K too warm on purpose**, and the assimilation does not know it:
 the case tests whether EFSO finds bad data. It says nothing about real surface data.
 
@@ -171,7 +182,7 @@ again. Choose verifying data that cover the variables and levels you care about.
 Impact summed in boxes, from `mpas-stat-efso-plot`.
 ```
 
-## 7.7 Interpreting the results
+## 8.7 Interpreting the results
 
 - Even good observations are beneficial only part of the time, often little more
   than half. Judge averages over many cycles, not single values.
@@ -183,9 +194,9 @@ Impact summed in boxes, from `mpas-stat-efso-plot`.
   function). Without them they are localized only horizontally.
 - Surface data (`sfc`) take their level from the pressure, else the height, else the
   elevation of the station in `MetaData`.
-- GNSS-RO is not supported (§6.2).
+- GNSS-RO is not supported (§7.2).
 
-## 7.8 Code map
+## 8.8 Code map
 
 | Module | Role |
 |---|---|
@@ -195,7 +206,7 @@ Impact summed in boxes, from `mpas-stat-efso-plot`.
 | `mpas_stat.efso.verification` | Verifying observations, on a common sample |
 | `mpas_stat.efso.parallel` | Sums over MPI ranks and processes |
 | `mpas_stat.efso.plot` | Figures |
-| `mpas_stat.preempt.observations`, `weights` | Shared with §6: observations, localization, weight grid |
+| `mpas_stat.preempt.observations`, `weights` | Shared with §7: observations, localization, weight grid |
 
 ## References
 

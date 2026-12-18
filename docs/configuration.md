@@ -2,7 +2,7 @@
 
 The annotated templates below list every option with its default. The
 user guide explains them in context: {doc}`guide/model_space` (§1.3–1.5),
-{doc}`guide/obs_space` (§2.3), {doc}`guide/preempt` (§6), {doc}`guide/efso` (§7) and {doc}`guide/methods` (statistics methods).
+{doc}`guide/obs_space` (§2.3), {doc}`guide/preempt` (§7), {doc}`guide/efso` (§8) and {doc}`guide/methods` (statistics methods).
 
 | Template | Used by |
 |---|---|

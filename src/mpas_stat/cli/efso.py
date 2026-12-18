@@ -7,7 +7,7 @@ from ..efso.driver import run_efso
 
 
 def main() -> None:
-    """Command ``mpas-stat-efso``: impact of every observation on the forecast error (§7)."""
+    """Command ``mpas-stat-efso``: impact of every observation on the forecast error (§8)."""
     parser = argparse.ArgumentParser(
         description="Ensemble forecast sensitivity to observations (EFSO) for an LETKF. "
                     "Runs on one node with n_processes, or on several with mpiexec.")

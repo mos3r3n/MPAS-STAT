@@ -153,8 +153,9 @@ python -m mpas_stat.cli.radar_graphics my_radar_config.yaml
 ```
 
 This product is opt-in: it is a no-op unless the config contains a top-level
-`radar:` block. It requires a working METplus installation and is marked
-experimental until validated on your system. See the user guide, §2.6.
+`radar:` block. It requires a working METplus installation. **It has not
+been tested with a real METplus installation yet** (planned); only synthetic
+MET output is covered by the tests. See the user guide, §3.
 
 ### PBS jobs
 
@@ -271,10 +272,10 @@ need no input data or METplus; see
 
 - Statistics are area/mass-weighted, pooled over cycles, and (obs space)
   computed on one common observation sample; QC flag 19 counts as passed.
-  This changed in 2026-11 — see [`docs/guide/methods.md`](docs/guide/methods.md) §5, including the switches that
+  This changed in 2026-11 — see [`docs/guide/methods.md`](docs/guide/methods.md) §6, including the switches that
   reproduce older results exactly.
 - Bootstrap significance treats cycles as independent, so it is somewhat
-  optimistic ([methods §5.5](docs/guide/methods.md)).
+  optimistic ([methods §6.5](docs/guide/methods.md)).
 - Experiment-vs-control figures (2-D comparison panels, profile and
   lead-time difference plots, scorecard) show the percent **difference**
   `100 × (exp − ref) / ref`: **negative = lower RMS/STD than the control

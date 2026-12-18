@@ -153,19 +153,19 @@ DEFAULT_CONFIG = {
         # (plain mean of per-cycle statistics).
         "time_aggregation": "pooled",
         # Desroziers observation/background-error estimates and the assumed
-        # observation error for "da" experiments with OMA (docs/guide/methods.md §5.6).
+        # observation error for "da" experiments with OMA (docs/guide/methods.md §6.6).
         "error_diagnostics": True,
         # Ensemble reliability (n_member > 1, OMB): rank histograms and
-        # spread-skill bins (docs/guide/methods.md §5.7). Members are perturbed with
+        # spread-skill bins (docs/guide/methods.md §6.7). Members are perturbed with
         # the observation error before ranking (Hamill 2001).
         "ensemble_diagnostics": True,
         "rank_histogram_perturb": True,
         # Departures normalized by the assumed observation error (and, for
         # ensembles, by the total spread): RMS / mean per domain and level
-        # and histograms (docs/guide/methods.md §5.8).
+        # and histograms (docs/guide/methods.md §6.8).
         "normalized_departures": True,
         # Radiances, "da" experiments with OMA: channel x channel
-        # Desroziers covariances (docs/guide/methods.md §5.9). correlation_channels maps
+        # Desroziers covariances (docs/guide/methods.md §6.9). correlation_channels maps
         # a sensor to a channel list or "all"; default: its configured channels.
         "channel_correlations": True,
         "correlation_channels": {},

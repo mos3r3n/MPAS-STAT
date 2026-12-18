@@ -17,7 +17,7 @@ control_output_file: null
 
 # Ensemble-DA files with hofx0_1 ... hofx0_<n_member>. "{obs}" is the sensor
 # name. Member i here and member i of forecast_file must be the SAME model
-# integration (guide, section 6.2).
+# integration (guide, section 7.2).
 obs_files:
   - obsFile
 

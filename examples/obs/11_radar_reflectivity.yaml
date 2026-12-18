@@ -1,9 +1,11 @@
 # =============================================================================
 # 11  Radar composite reflectivity: neighbourhood skill of forecasts
 # =============================================================================
-# Separate opt-in product (docs/guide/radar.md §2.6): grids observed and
+# Separate opt-in product (docs/guide/radar.md §3): grids observed and
 # forecast composite reflectivity and computes FSS / TS / ETS / FBIAS / POD /
 # FAR with MET grid_stat (METplus must be installed) plus RMSE, vs. lead time.
+# NOT YET TESTED with a real METplus installation (planned); check the
+# METplus log of one cycle before a full run.
 #
 #   python -m mpas_stat.cli.radar_stats     11_radar_reflectivity.yaml
 #   python -m mpas_stat.cli.radar_graphics  11_radar_reflectivity.yaml

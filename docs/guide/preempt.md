@@ -1,4 +1,4 @@
-# 6. Preemptive ensemble forecasts
+# 7. Preemptive ensemble forecasts
 
 A preemptive forecast updates a forecast that already exists with
 observations that arrived after it started, without running the model
@@ -12,7 +12,18 @@ The output is a set of MPAS files, so §1 verifies it as one more experiment.
  starts          y, member H(x)  ──weights──► members' forecasts, updated
 ```
 
-## 6.1 Method
+```{admonition} At a glance
+:class: tip
+
+| What | Where |
+|---|---|
+| Command | `mpas-stat-preempt -c preempt.yaml`, then verify with §1 |
+| Template | `configs/preempt_input.yaml`; examples in `examples/preempt/` |
+| PBS | `scripts/run_preempt_fcst.ksh` (all init times and leads) |
+| Output | updated MPAS member files (§7.6), fit to the observations (§7.3) |
+```
+
+## 7.1 Method
 
 An ensemble transform filter writes each analysis member as a combination of
 the prior members. With the HofX perturbations `Y'` and observation-error
@@ -62,7 +73,7 @@ products of three smoothed members, N(N+1)(N+2)/6 of them once repeats are merge
 The transform is solved with these, and the original N members are updated with
 the gain form of Bishop, Whitaker and Lei (2017).
 
-## 6.2 What the input must satisfy
+## 7.2 What the input must satisfy
 
 **Member `i` must be the same model integration in both inputs.** The update
 uses the covariance between `hofx0_<i>` at T1 and member `i` at T2.
@@ -83,7 +94,7 @@ The obsout files need `hofx0_1 … hofx0_<n_member>`, `ObsError` and `ombg` (or
 `ObsValue`). QC and errors are read as in §2, flag 19 included. GNSS-RO is
 not supported, because its HofX group holds a percentage innovation.
 
-## 6.3 Workflow
+## 7.3 Workflow
 
 ```bash
 mpas-stat-preempt -c preempt.yaml        # one forecast ensemble, one valid time
@@ -100,7 +111,7 @@ and written to `obs_summary_file`. Compare `rms_after` with the O−A of your
 LETKF: a large gap means that the localization, inflation or errors differ. It
 is not a measure of forecast skill.
 
-## 6.4 Configuration
+## 7.4 Configuration
 
 Full template: {doc}`/configuration`.
 
@@ -115,13 +126,13 @@ Full template: {doc}`/configuration`.
 | `rtpp` | Relaxation of the perturbations to the prior |
 | `rtbf` | Relaxation of the whole update to the original forecast |
 | `influence` | Observation errors are divided by this (above 0, up to 1); lower it with lead time |
-| `localization` | `distance` (default) or `flow` (§6.1) |
+| `localization` | `distance` (default) or `flow` (§7.1) |
 | `smoothing_km`, `smoothing_epsilon` | `flow`: smoothing scale, and how the update fades where the smoothed spread is small |
 | `horizontal_cutoff_km`, `vertical_cutoff_lnp` | `distance`: Gaspari–Cohn localization, zero at the cutoff; 0 = none |
 | `advection_factor`, `hours_after_obs` | `distance`: move the localization upstream by factor × mean wind × hours |
 | `weight_spacing_km`, `weight_spacing_lnp` | `distance`: weight grid; default a quarter of the smallest cutoff |
 
-## 6.5 Choices that matter
+## 7.5 Choices that matter
 
 - **Distance or flow.** `flow` suits dense observations of a field the model
   predicts well in space, such as radar reflectivity, and lead times over which
@@ -157,7 +168,7 @@ Full template: {doc}`/configuration`.
 - **Radiances** have no vertical position, so they are localized only
   horizontally and are left out of the fit when vertical localization is on.
 
-## 6.6 Output
+## 7.6 Output
 
 The files hold only the updated fields, plus `xtime`, `latCell`, `lonCell` and
 `pressure_base` when present. They are for verification and plotting, **not for
@@ -165,7 +176,7 @@ restarting the model**: the edge winds `u`, `w` and `rho` are not updated.
 Mixing ratios and rain are kept non-negative. Diagnostics such as `refl10cm`
 are far from Gaussian, so a linear update of them is of doubtful value.
 
-## 6.7 Test case
+## 7.7 Test case
 
 `examples/preempt/synthetic_case.py` makes its own data, runs the update and the
 model-space statistics, and draws the figures below. It needs no input files.
@@ -211,7 +222,7 @@ density, the ensemble size and the settings, none of which were tuned, and the c
 has no convection, model error or radar data. Use it to see how the options behave,
 not to choose between them.
 
-## 6.8 Code map
+## 7.8 Code map
 
 | Module | Role |
 |---|---|

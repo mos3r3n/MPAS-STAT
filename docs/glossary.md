@@ -19,17 +19,17 @@ H(x), HofX
 
 EFSO
   Ensemble forecast sensitivity to observations: the estimated change of
-  forecast error due to each assimilated observation (§7). Negative
+  forecast error due to each assimilated observation (§8). Negative
   means the observation reduced the error.
 
 Preemptive forecast
   An existing ensemble forecast updated with observations that arrived
   after it started, through ensemble covariances and without a model run
-  (§6).
+  (§7).
 
 Reference experiment
   The first entry of `experiments.names`. Every comparison figure shows
-  the other experiments relative to it (§3.2).
+  the other experiments relative to it (§4.2).
 
 Percent difference
   `100·(exp − ref)/ref` of a pooled statistic. Negative means a smaller
@@ -38,18 +38,18 @@ Percent difference
 Pooling
   Combining cycles (or samples) by their weights so the result equals
   the statistic of all samples together, rather than averaging
-  per-cycle statistics (§5.2).
+  per-cycle statistics (§6.2).
 
 Common sample
   The observations valid in every O−B, O−A and O−F being compared, so
-  differences are not caused by different QC decisions (§5.4).
+  differences are not caused by different QC decisions (§6.4).
 
 Paired bootstrap
   Resampling whole cycles, the same cycles for both experiments, to get
-  a confidence interval for their difference (§5.5).
+  a confidence interval for their difference (§6.5).
 
 Spread
-  Standard deviation of the ensemble members about their mean (§5.3).
+  Standard deviation of the ensemble members about their mean (§6.3).
 
 Total spread
   √(spread² + σo²): ensemble spread plus the assumed observation error;
@@ -61,15 +61,15 @@ Total spread
 
 Desroziers diagnostics
   Estimates of σo and σb from products of O−B and O−A statistics
-  (Desroziers et al. 2005), used to check the assumed errors (§5.6).
+  (Desroziers et al. 2005), used to check the assumed errors (§6.6).
 
 Normalized departure
   A departure divided by the assumed σo (or by the total spread); its
-  RMS and distribution show whether the assumed errors fit (§5.8).
+  RMS and distribution show whether the assumed errors fit (§6.8).
 
 Rank histogram
   How often the observation falls at each rank among the sorted
-  ensemble members; flat for a reliable ensemble (§5.7).
+  ensemble members; flat for a reliable ensemble (§6.7).
 
 Domain
   A latitude–longitude box over which observation-space statistics are
