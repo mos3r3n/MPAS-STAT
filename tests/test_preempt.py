@@ -390,3 +390,15 @@ class TestConfig(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFlowMemoryGuard(unittest.TestCase):
+    def test_too_large_eigenproblem_stops_early(self):
+        import logging
+        from mpas_stat.preempt.driver import check_eigenproblem
+        log = logging.getLogger("test")
+        n_mod = 80 * 81 * 82 // 6                       # 80 members
+        with self.assertRaises(MemoryError):
+            check_eigenproblem(n_mod, 10**6, log, memory_bytes=128e9)
+        check_eigenproblem(n_mod, 2000, log, memory_bytes=256e9)      # few observations: fine
+        check_eigenproblem(30 * 31 * 32 // 6, 10**6, log, memory_bytes=256e9)
