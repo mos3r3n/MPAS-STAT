@@ -1,4 +1,4 @@
-# 4. Repository layout
+# Repository layout
 
 ```
 MPAS-STAT/
@@ -33,4 +33,5 @@ MPAS-STAT/
 ```
 
 Each subpackage is described in the {doc}`/api/index`; the code maps at
-the end of §1 and §2 list the main modules of each pipeline.
+the end of §1, §2, §6 and §7 list the main modules of each tool. Output
+directories are in §4 {doc}`guide/output`.

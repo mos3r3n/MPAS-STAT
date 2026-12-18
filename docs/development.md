@@ -39,7 +39,7 @@ so they never go stale.
 
 ## Code layout
 
-See {doc}`guide/layout`. In short: `core/` holds statistics, pooling and
+See {doc}`code_layout`. In short: `core/` holds statistics, pooling and
 I/O shared by every pipeline; `model/`, `obs/` and `radar/` are the
 statistics stages; `graphics/` draws the figures; `cli/` has the thin
 command-line wrappers.

@@ -5,6 +5,17 @@ assimilated observation reduced or increased the forecast error, without
 rerunning the assimilation (Kalnay et al. 2012). It follows the MPAS-EFSO code of
 Tao Sun (NSF NCAR), rewritten around the local analyses of the LETKF.
 
+```{admonition} At a glance
+:class: tip
+
+| What | Where |
+|---|---|
+| Commands | `mpas-stat-efso efso.yaml` (or with `mpiexec`), then `mpas-stat-efso-plot -c efso_graphic.yaml` |
+| Templates | `configs/efso_input.yaml`, `configs/efso_graphic.yaml`; example in `examples/efso/` |
+| PBS | `scripts/run_efso.ksh` (all cycles) |
+| Output | `efso.<date>.nc` and a CSV summary (§7.5) |
+```
+
 ## 7.1 Method
 
 With `e_a` and `e_b` the errors of the forecasts from the analysis and from the

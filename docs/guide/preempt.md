@@ -12,6 +12,17 @@ The output is a set of MPAS files, so §1 verifies it as one more experiment.
  starts          y, member H(x)  ──weights──► members' forecasts, updated
 ```
 
+```{admonition} At a glance
+:class: tip
+
+| What | Where |
+|---|---|
+| Command | `mpas-stat-preempt -c preempt.yaml`, then verify with §1 |
+| Template | `configs/preempt_input.yaml`; examples in `examples/preempt/` |
+| PBS | `scripts/run_preempt_fcst.ksh` (all init times and leads) |
+| Output | updated MPAS member files (§6.6), fit to the observations (§6.3) |
+```
+
 ## 6.1 Method
 
 An ensemble transform filter writes each analysis member as a combination of

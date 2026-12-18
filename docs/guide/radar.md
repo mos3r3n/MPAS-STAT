@@ -27,6 +27,17 @@ MET installation. Run one cycle and check
 `metplus_scratch/.../logs/run_metplus.log` before a full run.
 ```
 
+```{admonition} At a glance
+:class: tip
+
+| What | Where |
+|---|---|
+| Commands | `mpas-stat-radar config.yaml`, then `mpas-stat-radar-plot config.yaml` |
+| Needs | MET and METplus (`run_metplus.py`), a top-level `radar:` block |
+| Example | `examples/obs/11_radar_reflectivity.yaml` |
+| Output | `radarstat_<obs>.<valid>.nc`, figures in `<graphic_dir>/<sensor>/radar_reflectivity/` (§4) |
+```
+
 ## Running it
 
 Requires MET and METplus, with `run_metplus.py` on `PATH` (or set

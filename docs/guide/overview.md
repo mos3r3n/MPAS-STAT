@@ -1,27 +1,23 @@
 # Overview
 
-MPAS-STAT verifies MPAS–JEDI forecasts and analyses in two ways.
+MPAS-STAT has five tools. The verification tools (§1, §2, §2.6) measure
+how good forecasts and analyses are; the ensemble DA tools (§6, §7) use the
+members of an ensemble Kalman filter to change a forecast or to attribute
+its error to observations.
 
-| | Model space (§1) | Observation space (§2) |
-|---|---|---|
-| Question | How far is the forecast from the verifying analysis? | How far are the background, analysis and forecast from the observations? |
-| Input | MPAS `forecast` and `init` netCDF files | IODA `obsout_da_*.h5` / `obsout_hofx_*.h5` files |
-| Samples | model grid cells, by region, latitude and level | observations, by domain, pressure/height/latitude bin and lat-lon box |
-| Statistics file | `mpasstat.<date>.nc` | `obsstat_<obs>.<date>.nc` |
-| Extended forecasts | ✓ | ✓ (O−F) |
+| Tool | Question it answers | Input | Output | Chapter |
+|---|---|---|---|---|
+| Model space | How far is the forecast from the verifying analysis? | MPAS `forecast` and `init` files | `mpasstat.<date>.nc` | {doc}`model_space` |
+| Observation space | How far are the background, analysis and forecast from the observations? | IODA `obsout_da_*.h5`, `obsout_hofx_*.h5` | `obsstat_<obs>.<date>.nc` | {doc}`obs_space` |
+| Radar | How well is the reflectivity field placed and shaped? | IODA reflectivity, METplus | `radarstat_<obs>.<valid>.nc` | {doc}`radar` |
+| Preemptive forecast | What would new observations change in a forecast that is already running? | Ensemble forecast, members' H(x) | updated MPAS member files | {doc}`preempt` |
+| EFSO | Which observations reduced the forecast error, and by how much? | LETKF obsout files, forecasts | `efso.<date>.nc` | {doc}`efso` |
 
-Ensemble forecasts can also be updated with later observations, without
-running the model, and verified like any other experiment (§6,
-{doc}`preempt`), and EFSO estimates the impact of each observation on the
-forecast error (§7, {doc}`efso`).
+## Verification: two stages
 
-An optional radar composite-reflectivity product (§2.6) scores
-reflectivity forecasts with neighbourhood and categorical scores from MET.
-
-## Two stages
-
-Every pipeline runs in two stages, so the expensive part is done once per
-cycle and figures can be redrawn as often as needed:
+Model space, observation space and radar each run in two stages, so the
+expensive part is done once per cycle and the figures can be redrawn as
+often as needed:
 
 ```
  statistics stage                             graphics stage
@@ -39,11 +35,20 @@ cycle and figures can be redrawn as often as needed:
 Both sides write statistics files with the same group layout and draw them
 with the same plotting code, so figures look and read the same way (§3).
 
+## Ensemble DA tools
+
+Preemptive forecasts and EFSO read the members' H(x) from the ensemble
+DA's obsout files and the members' forecasts. A preemptive forecast is
+written as MPAS files, so §1 verifies it as one more experiment; EFSO
+writes one file of impacts per cycle and draws its own figures.
+
 ## Where to go next
 
-- Run it: {doc}`/installation`, {doc}`/quickstart` and the ready-made
-  {doc}`/examples`.
-- See what it draws: the {doc}`/gallery`.
-- Configure and read the figures: §1 {doc}`model_space`, §2
-  {doc}`obs_space`, §3 {doc}`conventions`.
-- Understand the numbers: §5 {doc}`methods`.
+| To … | Read |
+|---|---|
+| install and run a first case | {doc}`/installation`, {doc}`/quickstart` |
+| start from a configuration close to your task | {doc}`/examples` |
+| see every figure | {doc}`/gallery` |
+| read a figure: labels, % differences, significance | {doc}`conventions` |
+| find a file | {doc}`output` |
+| understand the numbers | {doc}`methods` |

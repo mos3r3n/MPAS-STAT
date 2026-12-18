@@ -5,6 +5,17 @@ native mesh. The forecast minus analysis difference is pooled over grid
 cells by region, latitude band, lat-lon box and vertical level, with area
 and mass weights (§5.1).
 
+```{admonition} At a glance
+:class: tip
+
+| What | Where |
+|---|---|
+| Commands | `mpas-stat-model -c model_input.yaml`, then `mpas-stat-graphics -c model_graphic.yaml` |
+| Templates | `configs/model_input.yaml`, `configs/model_graphic.yaml`; examples in `examples/model/` |
+| PBS | `scripts/run_verify_model.ksh` (cycling), `scripts/run_verify_model_fcst.ksh` (forecasts) |
+| Output | `mpasstat.<date>.nc` (§1.5), figures in `out_dir` (§4) |
+```
+
 ## 1.1 Workflow
 
 ```bash

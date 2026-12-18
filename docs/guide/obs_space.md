@@ -5,6 +5,17 @@ observations, at the observation locations, using the IODA files written
 by MPAS–JEDI. It works for conventional observations (radiosondes,
 aircraft, profilers, surface, GNSS-RO, …) and radiances.
 
+```{admonition} At a glance
+:class: tip
+
+| What | Where |
+|---|---|
+| Commands | `mpas-stat-obs config.yaml`, then `mpas-stat-obs-plot config.yaml`; `mpas-stat-obs-errors` for error tables |
+| Templates | `configs/obs_input.yaml`, `configs/obs_graphic.yaml`; examples in `examples/obs/` |
+| PBS | `scripts/run_verify_obs.ksh` (O−B, O−A), `scripts/run_verify_obs_fcst.ksh` (O−F) |
+| Output | `obsstat_<obs>.<date>.nc` (§2.5), figures in `<graphic_dir>/<sensor>/` (§4) |
+```
+
 ## 2.1 What is verified
 
 Each experiment has a type, set in `experiments.types`:
