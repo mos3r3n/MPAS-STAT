@@ -1,8 +1,10 @@
-# 2.6 Radar composite reflectivity
+# 3. Radar and precipitation
 
-An optional product that scores reflectivity forecasts the way they are
-usually judged: as a field, with neighbourhood and categorical scores,
-rather than point by point.
+Fields that are judged as fields: where and how strong, with neighbourhood
+and categorical scores, rather than point by point. §3.1 covers radar
+composite reflectivity; precipitation verification (§3.2) is planned.
+
+## 3.1 Radar composite reflectivity
 
 For every `hofx_forecast` experiment, init cycle and lead:
 
@@ -35,10 +37,10 @@ MET installation. Run one cycle and check
 | Commands | `mpas-stat-radar config.yaml`, then `mpas-stat-radar-plot config.yaml` |
 | Needs | MET and METplus (`run_metplus.py`), a top-level `radar:` block |
 | Example | `examples/obs/11_radar_reflectivity.yaml` |
-| Output | `radarstat_<obs>.<valid>.nc`, figures in `<graphic_dir>/<sensor>/radar_reflectivity/` (§4) |
+| Output | `radarstat_<obs>.<valid>.nc`, figures in `<graphic_dir>/<sensor>/radar_reflectivity/` (§5) |
 ```
 
-## Running it
+### Running it
 
 Requires MET and METplus, with `run_metplus.py` on `PATH` (or set
 `radar.run_metplus_cmd`).
@@ -54,7 +56,7 @@ The `radarstat_` prefix keeps them apart from the point-wise `obsstat_`
 files, so a radar sensor can be in both products. See
 `examples/obs/11_radar_reflectivity.yaml`.
 
-## Configuration
+### Configuration
 
 The `radar:` block; `paths`, `experiments`, `time_settings`, `forecast`
 and `n_workers` are shared with the rest of the configuration.
@@ -80,7 +82,7 @@ radar:
   metplus_obtype: null                   # default: the sensor name, upper case
 ```
 
-## Pooling over cycles
+### Pooling over cycles
 
 Each statistics file holds both the per-cycle scores and the counts they
 come from, so `aggregated_score` can be changed without recomputing:
@@ -95,7 +97,7 @@ come from, so `aggregated_score` can be changed without recomputing:
   period, and it does not give a cycle with little reflectivity the same
   weight as an active one. No confidence interval.
 
-## Figures
+### Figures
 
 Written to `<graphic_dir>/<sensor>/radar_reflectivity/`:
 
@@ -108,7 +110,7 @@ Written to `<graphic_dir>/<sensor>/radar_reflectivity/`:
 These figures have their own simpler styling, not the shared publication
 style.
 
-## How MET is used
+### How MET is used
 
 For each cycle:
 - The gridded fields are cached as a `.npz` file.
@@ -137,3 +139,16 @@ Caveats:
 
 The original stand-alone script, `legacy/radar_reflectivity_verify.py`,
 computes the scores in Python without MET and is kept for reference.
+
+## 3.2 Precipitation (planned)
+
+```{admonition} Not available yet
+:class: note
+Precipitation verification is planned but not implemented. This section
+will describe it when it is added.
+```
+
+The intent is to score accumulated precipitation forecasts as fields, in the
+same way as reflectivity in §3.1: on a common grid, with neighbourhood and
+categorical scores for a set of thresholds, pooled over cycles and compared
+between experiments.

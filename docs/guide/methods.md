@@ -1,10 +1,10 @@
-# 5. Statistical methods
+# 6. Statistical methods
 
 How the statistics are computed, pooled over cycles and compared, and how
 to read the diagnostics built on them. These are the defaults since
-2026-11; §5.10 lists what changed and how to reproduce older results.
+2026-11; §6.10 lists what changed and how to reproduce older results.
 
-## 5.1 Model space: weighted, pooled statistics
+## 6.1 Model space: weighted, pooled statistics
 
 Each product pools **all samples** that fall into one output cell — grid
 cells of a region, latitude band or lat-lon box and, for products spanning
@@ -23,7 +23,7 @@ weighted mean, RMS and STD:
   lat-pres and their 3-D counterparts) use area weights only.
 - Every product also stores its total `weight`, used for pooling over cycles.
 
-## 5.2 Pooling over cycles (`time_aggregation: pooled`)
+## 6.2 Pooling over cycles (`time_aggregation: pooled`)
 
 Figures that summarize many cycles pool the per-cycle statistics with their
 weights (model: `weight`; obs: `Count`), which gives the statistic of all
@@ -39,7 +39,7 @@ confidence intervals resample whole cycles and re-pool. `mean` restores the
 plain average of per-cycle statistics, in which a cycle with 5 observations
 counts as much as one with 5,000.
 
-## 5.3 Ensemble spread
+## 6.3 Ensemble spread
 
 Per grid point or observation, spread is the ensemble standard deviation
 with `spread_ddof` (1 = unbiased variance) times √((N+1)/N) when
@@ -64,7 +64,7 @@ spread-related is written or drawn for it:
 - **Model space:** `spread` in `statistics` is skipped, with a printed note,
   when none of the experiments' statistics files contain spread.
 
-## 5.4 Observation space: QC and one common sample
+## 6.4 Observation space: QC and one common sample
 
 - **QC flags.** `qc_pass_flags` (default `[0, 19]`) applies to every
   innovation source alike. Flag 19 is JEDI's background check, so that
@@ -80,7 +80,7 @@ spread-related is written or drawn for it:
 - **GNSS-RO.** Bending angle and refractivity use the HofX group directly
   as the innovation.
 
-## 5.5 Interpreting results
+## 6.5 Interpreting results
 
 - **Significance.** Bootstrap intervals resample cycles as independent.
   Consecutive cycles are correlated, so the intervals are somewhat too narrow
@@ -92,7 +92,7 @@ spread-related is written or drawn for it:
   that resemble it, especially at short lead times. Prefer observation-space
   results for analysis-time and early-lead conclusions.
 
-## 5.6 Observation and background error consistency
+## 6.6 Observation and background error consistency
 
 For experiments that have both OMB and OMA (`da` runs with an analysis
 outer loop) the statistics files carry three extra variables in the `omb`
@@ -174,7 +174,7 @@ again; scaling your existing error model by the ratio is the alternative.
 Review the numbers, iterate (re-run the DA and diagnose again) and do not
 apply them blindly.
 
-## 5.7 Ensemble reliability: rank histograms and spread-skill
+## 6.7 Ensemble reliability: rank histograms and spread-skill
 
 For cycling experiments with `n_member > 1`, the statistics stage also
 writes, in the `omb` group:
@@ -225,10 +225,10 @@ the error.
 ```
 
 The total spread includes the assumed observation error, so a mis-specified
-observation error (see §5.6) shows up here too. Read the two diagnostics
+observation error (see §6.6) shows up here too. Read the two diagnostics
 together.
 
-## 5.8 Normalized departures
+## 6.8 Normalized departures
 
 Departures are divided by the error the DA itself assigned (the same
 `EffectiveError<outer loop>` / `ObsError` as `ObsErrorAssumed`;
@@ -280,10 +280,10 @@ How to read them:
   errors. That is where QC thresholds or a Huber norm act, and it matters for
   the significance of RMS differences.
 
-## 5.9 Inter-channel observation-error correlations (radiances)
+## 6.9 Inter-channel observation-error correlations (radiances)
 
 For radiance sensors in "da" experiments with OMA, the Desroziers estimate
-of §5.6 is extended to every pair of channels i, j:
+of §6.6 is extended to every pair of channels i, j:
 
     R_ij ≈ mean[(O−A)_i (O−B)_j]     B_ij ≈ mean[(A−B)_i (O−B)_j]     D_ij = mean[(O−B)_i (O−B)_j]
 
@@ -328,19 +328,19 @@ These are pooled over cycles, weighted by count.
 - The exported files are not in any UFO-specific format; convert them to what
   your observation-error covariance model reads.
 
-## 5.10 Changes in 2026-11 and older results
+## 6.10 Changes in 2026-11 and older results
 
 The methods above replaced the original ones in 2026-11. Results from
 before then differ in these ways:
 
 | Area | Before 2026-11 | Now |
 |---|---|---|
-| Model-space weights | Every cell and level counted equally | Area and layer-mass weights (§5.1) |
+| Model-space weights | Every cell and level counted equally | Area and layer-mass weights (§6.1) |
 | Column and level-bin RMS | Signed error averaged over the column or bin first, so errors of opposite sign cancelled and the "RMS" mostly showed the bias | Squares pooled before the square root |
-| Pooling over cycles | Plain mean of per-cycle statistics | Weighted pooling (§5.2) |
-| Ensemble spread | Mean of standard deviations, ddof 0 | √(mean variance), ddof 1 with the (N+1)/N factor (§5.3) |
+| Pooling over cycles | Plain mean of per-cycle statistics | Weighted pooling (§6.2) |
+| Ensemble spread | Mean of standard deviations, ddof 0 | √(mean variance), ddof 1 with the (N+1)/N factor (§6.3) |
 | QC flag 19 | Passed only for HofX-derived innovations | Passed for every source (`qc_pass_flags`) |
-| Observation sample | Each O−B, O−A and experiment on its own QC'd sample | One common sample (§5.4) |
+| Observation sample | Each O−B, O−A and experiment on its own QC'd sample | One common sample (§6.4) |
 | GNSS-RO bending angle | Computed as ObsValue − HofX by mistake | HofX group used as the innovation |
 | Model `Tv` | Returned potential temperature by mistake | Virtual temperature (`TH` is potential temperature) |
 

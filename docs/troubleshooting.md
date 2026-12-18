@@ -44,14 +44,14 @@ No ▲/▼ significance markers
 : The compared runs share few observations, for example because they
   assimilated different data or use different files. Check the
   experiments, or set `statistics.common_sample: false` to verify each on
-  its own sample (comparisons are then less fair, §5.4).
+  its own sample (comparisons are then less fair, §6.4).
 
 ## Observation space
 
 No O−A
 : O−A needs `types: [da]` (not `hofx`), `plot_settings.plot_oma: true`
   and the right `outerloop`. For ensembles O−A is read from
-  `obsout_da_<obs>_ana.h5` (§2.7).
+  `obsout_da_<obs>_ana.h5` (§2.6).
 
 No error-consistency figures or error tables
 : They need a `da` experiment with O−A, `statistics.method: weighted`
@@ -60,11 +60,11 @@ No error-consistency figures or error tables
 
 No rank histograms, spread–skill or spread figures
 : These need an ensemble (`n_member > 1`). For a deterministic run they
-  are not written or drawn by design (§5.3).
+  are not written or drawn by design (§6.3).
 
 Radiosondes appear only every 12 hours
 : Radiosondes report at 00 and 12 UTC (`cycle_valid_hours`). In O−F, leads
-  that are not valid at those hours are empty (§2.7).
+  that are not valid at those hours are empty (§2.6).
 
 `WARNING: plot_settings.latlon_domain is 'auto' for a single-cycle run …`
 : Per-cycle PBS runs would each find a different map box, and the
@@ -102,4 +102,4 @@ Statistics are slow
 Radar: nothing happens
 : The radar product runs only when the configuration has a top-level
   `radar:` block. If `run_metplus.py` is not found, set
-  `radar.run_metplus_cmd` (§2.6).
+  `radar.run_metplus_cmd` (§3).

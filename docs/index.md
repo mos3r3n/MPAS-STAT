@@ -13,7 +13,8 @@ with one graphics engine.
 | Compare forecasts with the verifying analysis | Model space, `mpas-stat-model` | {doc}`guide/model_space` |
 | Compare background, analysis or forecast with observations (O−B, O−A, O−F) | Observation space, `mpas-stat-obs` | {doc}`guide/obs_space` |
 | Score radar reflectivity forecasts as fields (FSS, ETS) | Radar, `mpas-stat-radar` | {doc}`guide/radar` |
-| Tune observation errors or check the ensemble spread | Observation-space diagnostics | {doc}`guide/methods` (§5.6–5.9) |
+| Verify precipitation | planned | {doc}`guide/radar` (§3.2) |
+| Tune observation errors or check the ensemble spread | Observation-space diagnostics | {doc}`guide/methods` (§6.6–6.9) |
 | Update an ensemble forecast with new observations, without rerunning the model | `mpas-stat-preempt` | {doc}`guide/preempt` |
 | Find which observations reduced the forecast error | `mpas-stat-efso` | {doc}`guide/efso` |
 
@@ -25,16 +26,18 @@ New here? {doc}`installation`, then the {doc}`quickstart`, then the
 
 - **Getting started:** install, run a first case, browse the figures, and
   pick a ready-made configuration.
-- **Verification guide (§1–5):** one chapter per pipeline, then how to read
-  the results (§3), where the files go (§4) and the statistical methods
-  behind the numbers (§5).
-- **Ensemble DA tools (§6–7):** preemptive forecasts and EFSO, which use the
+- **Verification guide (§1–6):** one chapter per product (model space,
+  observation space, radar and precipitation), then how to read
+  the results (§4), where the files go (§5) and the statistical methods
+  behind the numbers (§6).
+- **Ensemble DA tools (§7–8):** preemptive forecasts and EFSO, which use the
   members of an ensemble Kalman filter.
 - **Reference:** every configuration key, the glossary and the Python API.
 - **Development:** tests, conventions and the code layout.
 
-Section numbers (§) are stable: they are used in the configuration
-templates, log messages and figure captions.
+Section numbers (§) are also used in the configuration templates and log
+messages. Since December 2026, radar has its own chapter (§3, formerly
+§2.6), and the chapters after it moved up by one.
 
 ```{toctree}
 :maxdepth: 2

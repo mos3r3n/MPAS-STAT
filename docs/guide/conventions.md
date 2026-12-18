@@ -1,9 +1,9 @@
-# 3. Shared conventions
+# 4. Shared conventions
 
 Model and observation space use the same file layout, plotting code and
 comparison rules, so their figures read the same way.
 
-## 3.1 Labels
+## 4.1 Labels
 
 Labels follow the NCAR mpas-jedi-graphics style:
 
@@ -17,7 +17,7 @@ Labels follow the NCAR mpas-jedi-graphics style:
 Units come from the variable tables (`mpas_stat.model.variables`,
 `mpas_stat.obs.sensor_config`).
 
-## 3.2 Comparing experiments
+## 4.2 Comparing experiments
 
 The first entry of `experiments.names` is the **reference**. Every
 comparison figure shows
@@ -33,7 +33,7 @@ of the statistic pooled over cycles.
 - **Significance**: ▲/▼ (or a circle on line plots) mark differences whose
   95 % confidence interval excludes zero. The interval comes from a paired
   bootstrap over cycles: the same cycles are resampled for both
-  experiments (§5.5).
+  experiments (§6.5).
 - **Small references**: the difference is not shown where the reference
   value is below `relative_min_reference` (a larger threshold applies to
   water vapour).
@@ -43,7 +43,7 @@ of the statistic pooled over cycles.
 Figures where this applies: `profile_diff_1d`, `forecast_lead_diff_0d`,
 the 2-D maps and sections (right-hand columns), and both scorecards.
 
-## 3.3 Shared design
+## 4.3 Shared design
 
 - **One file layout.** `mpasstat.<date>.nc` and `obsstat_<obs>.<date>.nc`
   both use `<variable>/<0D|1D|2D>/<key>/<statistic>`, so the same reading
@@ -58,16 +58,16 @@ the 2-D maps and sections (right-hand columns), and both scorecards.
   means the same on both sides, and leads are pooled the same way.
 - **Statistic names.** Observation space uses `RMS`, `Bias`, `STD`,
   `Count`, `Spread`, `TotalSpread`; model space `rms`, `mean`, `std`,
-  `spread`. Figure labels use the common style of §3.1.
+  `spread`. Figure labels use the common style of §4.1.
 - **Parallel drawing.** `n_workers` draws figures in parallel: by figure
   in model space, by sensor in observation space. The output does not
   depend on it.
 
-## 3.4 Limitations
+## 4.4 Limitations
 
 - Bootstrap intervals treat cycles as independent, which makes them
-  somewhat too narrow (§5.5).
+  somewhat too narrow (§6.5).
 - Observation-space absolute profiles and cycle–level sections have no
   confidence intervals; use the comparison figures for significance.
 - Observation space has no 3-D binned products.
-- Radar figures use their own simpler styling (§2.6).
+- Radar figures use their own simpler styling (§3).

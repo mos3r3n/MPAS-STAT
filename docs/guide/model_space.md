@@ -3,7 +3,7 @@
 Model space compares each MPAS forecast with its verifying analysis on the
 native mesh. The forecast minus analysis difference is pooled over grid
 cells by region, latitude band, lat-lon box and vertical level, with area
-and mass weights (§5.1).
+and mass weights (§6.1).
 
 ```{admonition} At a glance
 :class: tip
@@ -13,7 +13,7 @@ and mass weights (§5.1).
 | Commands | `mpas-stat-model -c model_input.yaml`, then `mpas-stat-graphics -c model_graphic.yaml` |
 | Templates | `configs/model_input.yaml`, `configs/model_graphic.yaml`; examples in `examples/model/` |
 | PBS | `scripts/run_verify_model.ksh` (cycling), `scripts/run_verify_model_fcst.ksh` (forecasts) |
-| Output | `mpasstat.<date>.nc` (§1.5), figures in `out_dir` (§4) |
+| Output | `mpasstat.<date>.nc` (§1.5), figures in `out_dir` (§5) |
 ```
 
 ## 1.1 Workflow
@@ -52,9 +52,9 @@ for your experiment, directories and cycle range.
 | `lat_bin_width`, `lon_bin_width`, `level_bin_size` | Resolution of the latitude, lat-lon and model-level bins |
 | `pres_levels`, `hgt_levels` | Pressure and height levels to interpolate to |
 | `height_reference` | `msl` (default) or `agl`: heights above sea level or above the terrain |
-| `statistics_method` | `weighted` (default) or `legacy` (§5.1) |
+| `statistics_method` | `weighted` (default) or `legacy` (§6.1) |
 | `area_weighting`, `mass_weighting` | Weight cells by area and levels by layer mass (default `true`) |
-| `spread_ddof`, `spread_finite_ensemble_correction` | Ensemble spread definition (§5.3) |
+| `spread_ddof`, `spread_finite_ensemble_correction` | Ensemble spread definition (§6.3) |
 | `n_processes` | Threads for the statistics tasks |
 
 ## 1.3 Graphics configuration
@@ -72,7 +72,7 @@ for your experiment, directories and cycle range.
 | `level_slices` | Levels for `lat_lon_slice_2d`, by model level, height or pressure |
 | `forecast` | `length`, `interval`, `start` of the forecast leads (for `forecast_*` types) |
 | `scorecard` | Rows and limits of `forecast_scorecard` |
-| `time_aggregation` | `pooled` (default) or `mean` (§5.2) |
+| `time_aggregation` | `pooled` (default) or `mean` (§6.2) |
 | `ci_style`, `ci_alpha` | Confidence intervals as `shade` (default), `errorbar` or `none` |
 | `map_extent` | `auto` (default) zooms maps and latitude axes to the data; `full`; or `[lat_min, lat_max, lon_min, lon_max]` |
 | `colorbar.*` | Discrete colour levels (default), number of levels, shared per row or per panel; explicit `*_vmin`/`*_vmax` limits |
@@ -83,7 +83,7 @@ for your experiment, directories and cycle range.
 
 Each type is drawn per variable and statistic. Comparison figures show the
 percent difference from the first experiment, `100·(exp − ref)/ref`, so
-**negative is better** (§3.2).
+**negative is better** (§4.2).
 
 ### Cycling
 

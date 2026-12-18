@@ -1,11 +1,11 @@
-# 4. Output files
+# 5. Output files
 
 Where every tool writes, and where each file format is described. Paths
 in `<…>` come from the configuration (`base_dir`, `diag_dir`,
 `graphic_dir`, `out_dir`) or from the cycle: `<cycle>` is `YYYYMMDDHH`,
 `<date>` is `YYYY-MM-DD_HH.MM.SS`, `<HHH>` the forecast lead in hours.
 
-## 4.1 Statistics files
+## 5.1 Statistics files
 
 | Product | Path | Format |
 |---|---|---|
@@ -13,15 +13,15 @@ in `<…>` come from the configuration (`base_dir`, `diag_dir`,
 | Model space, forecasts | `<base_dir>/<exp>/VerifyModel/<init>/f<HHH>/mpasstat.<date>.nc` | §1.5 |
 | O−B and O−A | `<diag_dir>/<exp>/VerifyOBS/<cycle>/obsstat_<obs>.<date>.nc` | §2.5 |
 | O−F | `<diag_dir>/<exp>/VerifyOBS/<init>/f<HHH>/obsstat_<obs>.<date>.nc` | §2.5 |
-| Radar | `<diag_dir>/<exp>/VerifyOBS/<init>/f<HHH>/radarstat_<obs>.<valid>.nc` | §2.6 |
-| Observation-error estimates | `<diag_dir>/<exp>/VerifyOBS/ObsErrorEstimates/desroziers_<sensor>_<start>-<end>.csv` and `.yaml` | §5.6 |
+| Radar | `<diag_dir>/<exp>/VerifyOBS/<init>/f<HHH>/radarstat_<obs>.<valid>.nc` | §3 |
+| Observation-error estimates | `<diag_dir>/<exp>/VerifyOBS/ObsErrorEstimates/desroziers_<sensor>_<start>-<end>.csv` and `.yaml` | §6.6 |
 
 One file per experiment, cycle (and lead), and for observation space per
 sensor. They are ordinary netCDF: `ncdump -h`, xarray or netCDF4 read
 them for your own plots. The group layout is the same on both sides
-(§3.3): `<variable>/0D|1D|2D/<domain or profile>/<statistic>`.
+(§4.3): `<variable>/0D|1D|2D/<domain or profile>/<statistic>`.
 
-## 4.2 Figures
+## 5.2 Figures
 
 | Tool | Folder | Organized by |
 |---|---|---|
@@ -33,22 +33,22 @@ them for your own plots. The group layout is the same on both sides
 
 Every figure type is shown, with its folder, in the {doc}`/gallery`.
 
-## 4.3 Ensemble DA tools
+## 5.3 Ensemble DA tools
 
 | Tool | File | Described in |
 |---|---|---|
-| Preemptive forecast | `output_file` template, one MPAS file per member (and the control); with `run_preempt_fcst.ksh` the experiment `<exp>_preempt` | §6.6 |
-| Preemptive fit to the observations | `obs_summary_file` (CSV) | §6.3 |
-| EFSO impacts | `output_file`, `efso.<date>.nc` with the run script | §7.5 |
-| EFSO totals by sensor | `summary_file` (CSV) | §7.5 |
+| Preemptive forecast | `output_file` template, one MPAS file per member (and the control); with `run_preempt_fcst.ksh` the experiment `<exp>_preempt` | §7.6 |
+| Preemptive fit to the observations | `obs_summary_file` (CSV) | §7.3 |
+| EFSO impacts | `output_file`, `efso.<date>.nc` with the run script | §8.5 |
+| EFSO totals by sensor | `summary_file` (CSV) | §8.5 |
 
-## 4.4 Partial files
+## 5.4 Partial files
 
 Preemptive and EFSO outputs are written as `<file>.partial` and renamed
 when complete, so a file without the suffix is always whole. A leftover
 `.partial` file is from a run that stopped.
 
-## 4.5 Scratch
+## 5.5 Scratch
 
 The radar product runs METplus in `radar.metplus_work_dir` (default
 `<diag_dir>/metplus_scratch/`), with its logs under `logs/`.

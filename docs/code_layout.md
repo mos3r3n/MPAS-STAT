@@ -33,5 +33,5 @@ MPAS-STAT/
 ```
 
 Each subpackage is described in the {doc}`/api/index`; the code maps at
-the end of §1, §2, §6 and §7 list the main modules of each tool. Output
-directories are in §4 {doc}`guide/output`.
+the end of §1, §2, §7 and §8 list the main modules of each tool. Output
+directories are in §5 {doc}`guide/output`.

@@ -13,7 +13,7 @@ aircraft, profilers, surface, GNSS-RO, …) and radiances.
 | Commands | `mpas-stat-obs config.yaml`, then `mpas-stat-obs-plot config.yaml`; `mpas-stat-obs-errors` for error tables |
 | Templates | `configs/obs_input.yaml`, `configs/obs_graphic.yaml`; examples in `examples/obs/` |
 | PBS | `scripts/run_verify_obs.ksh` (O−B, O−A), `scripts/run_verify_obs_fcst.ksh` (O−F) |
-| Output | `obsstat_<obs>.<date>.nc` (§2.5), figures in `<graphic_dir>/<sensor>/` (§4) |
+| Output | `obsstat_<obs>.<date>.nc` (§2.5), figures in `<graphic_dir>/<sensor>/` (§5) |
 ```
 
 ## 2.1 What is verified
@@ -30,13 +30,13 @@ Types can be mixed in one configuration.
 
 To keep comparisons fair, every O−B, O−A and O−F being compared is
 computed on **one common sample**: the observations that pass QC in all of
-them, matched by location and time (§5.4).
+them, matched by location and time (§6.4).
 
 ```{admonition} Judge experiments on O−B and O−F
 :class: tip
 A smaller O−A only means the analysis fits the observations more closely,
 not that it is better. Use O−B (and O−F) to compare experiments, and O−A
-for the error diagnostics of §5.6.
+for the error diagnostics of §6.6.
 ```
 
 ## 2.2 Workflow
@@ -119,15 +119,15 @@ n_workers: 4                   # sensors drawn in parallel
 |---|---|
 | `apply_domains` | Which `domains` to compute and plot |
 | `plot_oma` | Include O−A (default `true`) |
-| `latlon_domain` | Box for maps and latitude bins: `global` (default), a `domains` key, or `auto` (§2.7) |
+| `latlon_domain` | Box for maps and latitude bins: `global` (default), a `domains` key, or `auto` (§2.6) |
 | `latlon_lat_bin_width`, `latlon_lon_bin_width` | Map grid spacing in degrees |
 | `map_extent` | Area drawn: `auto` (zoom to the data, default), `full` or a box |
 | `generate_lat_lon_2d`, `generate_lat_vert_2d`, `generate_time_level_2d` | Maps and cross-sections (§2.4) |
 | `comparison_relative_reduction_statistics` | Statistics shown as percent differences in comparison figures (default `[RMS, STD]`) |
-| `generate_error_consistency`, `write_error_tables`, `error_table_min_count` | Desroziers figures and observation-error tables (§5.6) |
-| `generate_normalized_departures` | §5.8 |
-| `generate_ensemble_diagnostics`, `spread_skill` | §5.7 |
-| `generate_channel_correlations` | §5.9 |
+| `generate_error_consistency`, `write_error_tables`, `error_table_min_count` | Desroziers figures and observation-error tables (§6.6) |
+| `generate_normalized_departures` | §6.8 |
+| `generate_ensemble_diagnostics`, `spread_skill` | §6.7 |
+| `generate_channel_correlations` | §6.9 |
 | `scorecard` | One-page summary (§2.4), or `false` |
 | `ci_style` | Confidence intervals: `shade`, `errorbar` or `none` |
 | `figure_format`, `max_time_ticks`, `palette` | Output format, date ticks, line colours |
@@ -136,7 +136,7 @@ The top-level `plot_style` and `colorbar` blocks work as in model space.
 
 ### `statistics`
 
-Read by both stages; §5 explains each setting.
+Read by both stages; §6 explains each setting.
 
 ```yaml
 statistics:
@@ -146,11 +146,11 @@ statistics:
   spread_ddof: 1
   spread_finite_ensemble_correction: true
   time_aggregation: pooled      # or "mean"
-  error_diagnostics: true       # §5.6
-  ensemble_diagnostics: true    # §5.7
+  error_diagnostics: true       # §6.6
+  ensemble_diagnostics: true    # §6.7
   rank_histogram_perturb: true
-  normalized_departures: true   # §5.8
-  channel_correlations: true    # §5.9
+  normalized_departures: true   # §6.8
+  channel_correlations: true    # §6.9
   correlation_channels: {}      # e.g. {amsua_n19: all, iasi_metop-b: [16, 38, 49]}
 ```
 
@@ -168,7 +168,7 @@ To add an observation type, add an entry there:
 | `obs_type_filter` | Keep only some `ObsType` values when two sensors share a file |
 | `level_bin_kwargs` | Custom bins (`bin_width`, `bin_bottom`, `bin_top`) |
 | `cycle_interval_hours` | The sensor's own cycle spacing, e.g. 12 h for radiosondes |
-| `cycle_valid_hours` | UTC hours the sensor reports at, e.g. `[0, 12]` for radiosondes (§2.7) |
+| `cycle_valid_hours` | UTC hours the sensor reports at, e.g. `[0, 12]` for radiosondes (§2.6) |
 
 ## 2.4 Figures
 
@@ -206,7 +206,7 @@ AMSU-A (NOAA-18) O−B and O−A rms by cycle, channels 5–9.
 These figures compare each experiment with the first one, separately for
 O−B (`omb/`) and O−A (`oma/`). The difference is
 `100·(exp − ref)/ref` of the pooled statistic; ▲/▼ mark differences whose
-95 % paired-bootstrap interval over cycles excludes zero (§3.2).
+95 % paired-bootstrap interval over cycles excludes zero (§4.2).
 
 ```{figure} ../gallery/obs_profile_diff.png
 :width: 65%
@@ -269,14 +269,14 @@ plot_settings:
 ### Error and ensemble diagnostics
 
 Drawn for `da` experiments with O−A (error diagnostics) and for ensembles
-(reliability). §5 describes how to read each one.
+(reliability). §6 describes how to read each one.
 
 | Folder | Shows | Section |
 |---|---|---|
-| `error_consistency_1d/` | Assumed σo against Desroziers σo and σb | §5.6 |
-| `rank_histogram/`, `spread_skill/` | Ensemble reliability | §5.7 |
-| `normalized_departure/` | Departures divided by σo and by total spread | §5.8 |
-| `channel_correlation/` | Inter-channel error correlations (radiances) | §5.9 |
+| `error_consistency_1d/` | Assumed σo against Desroziers σo and σb | §6.6 |
+| `rank_histogram/`, `spread_skill/` | Ensemble reliability | §6.7 |
+| `normalized_departure/` | Departures divided by σo and by total spread | §6.8 |
+| `channel_correlation/` | Inter-channel error correlations (radiances) | §6.9 |
 
 ### Forecasts (O−F)
 
@@ -320,18 +320,14 @@ omb/ | oma/ | omf/             O−B and O−A (cycling files) or O−F (forecas
        lat_bin_profile/              by latitude (radiances)
     2D/lat_lon/                RMS, Bias, STD, Count by LatBins2D × LonBins2D
        lat_vert/               by Levels × LatBins2D (not for radiances)
-channel_covariance/            radiance channel covariances (§5.9)
+channel_covariance/            radiance channel covariances (§6.9)
 ```
 
 `Spread` and `TotalSpread` are written only for ensembles. The error,
-reliability and normalized-departure variables of §5.6–5.8 are added to
+reliability and normalized-departure variables of §6.6–6.8 are added to
 the same groups.
 
-## 2.6 Radar reflectivity
-
-A separate, opt-in product: see {doc}`radar`.
-
-## 2.7 Details
+## 2.6 Details
 
 **Radiosonde times.** Radiosondes report at 00 and 12 UTC
 (`cycle_valid_hours: [0, 12]`).
@@ -364,7 +360,7 @@ a separate `obsout_da_<obs>_ana.h5`. The file is chosen from `n_member`.
 **Domains across the dateline** are written as
 `[lat_min, lat_max, 170, -170]` or `[lat_min, lat_max, 170, 190]`.
 
-## 2.8 Code map
+## 2.7 Code map
 
 | Module | Role |
 |---|---|

@@ -78,7 +78,7 @@ directories, sensors and cycle range, and set `#PBS -P` to your allocation.
 
 ## Where the output goes
 
-The main files are below; §4 {doc}`guide/output` lists every tool's output.
+The main files are below; §5 {doc}`guide/output` lists every tool's output.
 
 ```
 <base_dir>/<exp>/VerifyModel/<cycle>/mpasstat.<date>.nc

@@ -27,9 +27,9 @@ from `examples/preempt/synthetic_case.py`, EFSO from
 
 | | | |
 |:---:|:---:|:---:|
-| [![](gallery/obs_error_consistency.png)](guide/methods.md#56-observation-and-background-error-consistency) | [![](gallery/obs_normdep_hist.png)](guide/methods.md#58-normalized-departures) | [![](gallery/obs_channel_corr.png)](guide/methods.md#59-inter-channel-observation-error-correlations-radiances) |
+| [![](gallery/obs_error_consistency.png)](guide/methods.md#66-observation-and-background-error-consistency) | [![](gallery/obs_normdep_hist.png)](guide/methods.md#68-normalized-departures) | [![](gallery/obs_channel_corr.png)](guide/methods.md#69-inter-channel-observation-error-correlations-radiances) |
 | Desroziers error consistency | Normalized departures | Channel error correlations |
-| [![](gallery/obs_rank_histogram.png)](guide/methods.md#57-ensemble-reliability-rank-histograms-and-spread-skill) | [![](gallery/obs_spread_skill.png)](guide/methods.md#57-ensemble-reliability-rank-histograms-and-spread-skill) | [![](gallery/obs_normdep_profile.png)](guide/methods.md#58-normalized-departures) |
+| [![](gallery/obs_rank_histogram.png)](guide/methods.md#67-ensemble-reliability-rank-histograms-and-spread-skill) | [![](gallery/obs_spread_skill.png)](guide/methods.md#67-ensemble-reliability-rank-histograms-and-spread-skill) | [![](gallery/obs_normdep_profile.png)](guide/methods.md#68-normalized-departures) |
 | Rank histograms | Spread–skill | Normalized-departure profiles |
 
 ## Model space
@@ -45,14 +45,14 @@ from `examples/preempt/synthetic_case.py`, EFSO from
 
 | | |
 |:---:|:---:|
-| [![](gallery/preempt_single_observation.png)](guide/preempt.md#67-test-case) | [![](gallery/preempt_forecast_lead.png)](guide/preempt.md#67-test-case) |
+| [![](gallery/preempt_single_observation.png)](guide/preempt.md#77-test-case) | [![](gallery/preempt_forecast_lead.png)](guide/preempt.md#77-test-case) |
 | Update from one observation | Gain against lead |
 
 ## Observation impact (EFSO)
 
 | | | |
 |:---:|:---:|:---:|
-| [![](gallery/efso_summary.png)](guide/efso.md#76-test-case) | [![](gallery/efso_map.png)](guide/efso.md#76-test-case) | [![](gallery/efso_denial.png)](guide/efso.md#76-test-case) |
+| [![](gallery/efso_summary.png)](guide/efso.md#86-test-case) | [![](gallery/efso_map.png)](guide/efso.md#86-test-case) | [![](gallery/efso_denial.png)](guide/efso.md#86-test-case) |
 | Impact by sensor | Impact map | EFSO against data denial |
-| [![](gallery/efso_verification.png)](guide/efso.md#73-verifying-against-observations) | | |
+| [![](gallery/efso_verification.png)](guide/efso.md#83-verifying-against-observations) | | |
 | Two verification references | | |

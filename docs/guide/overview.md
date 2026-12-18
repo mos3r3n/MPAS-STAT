@@ -1,7 +1,7 @@
 # Overview
 
-MPAS-STAT has five tools. The verification tools (§1, §2, §2.6) measure
-how good forecasts and analyses are; the ensemble DA tools (§6, §7) use the
+MPAS-STAT has five tools. The verification tools (§1, §2, §3) measure
+how good forecasts and analyses are; the ensemble DA tools (§7, §8) use the
 members of an ensemble Kalman filter to change a forecast or to attribute
 its error to observations.
 
@@ -29,11 +29,11 @@ often as needed:
 1. **Statistics.** Read one experiment's files for one cycle (and lead),
    compute every statistic, write one netCDF file.
 2. **Graphics.** Read the files of all experiments over a period, pool the
-   cycles (§5.2), compare the experiments with bootstrap confidence
+   cycles (§6.2), compare the experiments with bootstrap confidence
    intervals and draw the figures.
 
 Both sides write statistics files with the same group layout and draw them
-with the same plotting code, so figures look and read the same way (§3).
+with the same plotting code, so figures look and read the same way (§4).
 
 ## Ensemble DA tools
 

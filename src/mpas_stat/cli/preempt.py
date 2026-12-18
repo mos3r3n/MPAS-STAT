@@ -7,7 +7,7 @@ from ..preempt.driver import run_preempt
 
 
 def main() -> None:
-    """Command ``mpas-stat-preempt``: update an ensemble forecast with later observations (§6)."""
+    """Command ``mpas-stat-preempt``: update an ensemble forecast with later observations (§7)."""
     parser = argparse.ArgumentParser(
         description="Update an existing ensemble forecast with observations that arrived after it "
                     "started, using ensemble-DA HofX and no model run. Writes MPAS files for "
