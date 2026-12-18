@@ -297,6 +297,7 @@ def load_observation_data(filename: str, diag_obs: str, diag_var: Union[str, int
         'lat': None,
         'lon': None,
         'hgt': None,
+        'elevation': None,
         'pres': None,
         'time': None,
         'innov': None,
@@ -322,6 +323,9 @@ def load_observation_data(filename: str, diag_obs: str, diag_var: Union[str, int
             # --------------------------------------------------
             obs_vector['pres'] = f['MetaData']['pressure'][:] / 100. if 'pressure' in f['MetaData'] else None
             obs_vector['hgt']  = f['MetaData']['height'][:] / 1000. if 'height' in f['MetaData'] else None
+            # Of the station (km); for surface data without pressure and height.
+            obs_vector['elevation'] = (f['MetaData']['stationElevation'][:] / 1000.
+                                       if 'stationElevation' in f['MetaData'] else None)
             obs_vector['lat']  = f['MetaData']['latitude'][:]
             obs_vector['lon']  = f['MetaData']['longitude'][:]
             obs_vector['lon']  = np.where(obs_vector['lon'] > 180., obs_vector['lon']-360., obs_vector['lon'])
@@ -424,7 +428,8 @@ def load_observation_data(filename: str, diag_obs: str, diag_var: Union[str, int
                         break
 
             if diag_var == "specificHumidity":
-                obs_vector['innov'] *= 1000.
+                if obs_vector['innov'] is not None:
+                    obs_vector['innov'] *= 1000.
                 if obs_vector['obserr'] is not None:
                     obs_vector['obserr'] = obs_vector['obserr'] * 1000.
                 if nmember > 1:

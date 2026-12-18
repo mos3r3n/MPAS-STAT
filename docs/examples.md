@@ -49,6 +49,13 @@ graphics configurations (`*_graphic_*.yaml`) are separate files.
 | `02_flow_localization.yaml` | The same with the flow-dependent localization of Brook, Bishop and Protat (2026). |
 | `synthetic_case.py` | Run the whole chain on synthetic data and draw its figures; needs no input files. |
 
+## Observation impact
+
+| File | Use it to… |
+|---|---|
+| `01_global_lgetkf.yaml` | Estimate the impact of every observation of one global LETKF analysis (`mpas-stat-efso`). |
+| `synthetic_case.py` | Run EFSO on synthetic data, compare it with data denial and draw the figures; needs no input files. |
+
 ## Files
 
 ### `obs/01_compare_two_experiments.yaml`
@@ -180,5 +187,11 @@ graphics configurations (`*_graphic_*.yaml`) are separate files.
 ### `preempt/02_flow_localization.yaml`
 
 ```{literalinclude} ../examples/preempt/02_flow_localization.yaml
+:language: yaml
+```
+
+### `efso/01_global_lgetkf.yaml`
+
+```{literalinclude} ../examples/efso/01_global_lgetkf.yaml
 :language: yaml
 ```

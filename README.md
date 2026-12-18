@@ -33,6 +33,10 @@ ensemble-DA HofX and no model run, and writes MPAS files that the
 model-space pipeline verifies as one more experiment. See
 [`docs/guide/preempt.md`](docs/guide/preempt.md).
 
+`mpas-stat-efso` estimates the **impact of every observation** on the forecast
+error of an LETKF (EFSO), on one node or with MPI, and `mpas-stat-efso-plot`
+draws the results. See [`docs/guide/efso.md`](docs/guide/efso.md).
+
 <p align="center">
   <img src="docs/gallery/obs_profile_diff.png" width="24%" alt="O-B rms percent difference profile">
   <img src="docs/gallery/obs_lat_lon.png" width="24%" alt="O-B rms map">
@@ -69,7 +73,8 @@ pip install -e .
 
 The package uses a `src/` layout. After installation, the commands
 `mpas-stat-model`, `mpas-stat-graphics`, `mpas-stat-obs`,
-`mpas-stat-obs-plot`, `mpas-stat-preempt`, `mpas-stat-radar`, and `mpas-stat-radar-plot` are
+`mpas-stat-obs-plot`, `mpas-stat-preempt`,
+`mpas-stat-efso`, `mpas-stat-efso-plot`, `mpas-stat-radar`, and `mpas-stat-radar-plot` are
 available. You can also run any stage without installing:
 
 ```bash
@@ -204,6 +209,7 @@ MPAS-STAT/
 │   │   ├── diag.py, plot.py          # stage entry points (facades)
 │   │   └── common.py, sensor_config.py
 │   ├── preempt/                      # preemptive ensemble forecasts
+│   ├── efso/                         # observation impact (EFSO)
 │   ├── radar/                        # optional radar product
 │   └── cli/                          # command-line entry points
 ├── docs/                           # Sphinx documentation (guide/, api/, conf.py)
@@ -240,6 +246,7 @@ The guide pages are plain Markdown and also read well on GitHub:
 [observation space](docs/guide/obs_space.md) ·
 [radar](docs/guide/radar.md) ·
 [preemptive forecasts](docs/guide/preempt.md) ·
+[observation impact](docs/guide/efso.md) ·
 [conventions](docs/guide/conventions.md) ·
 [statistical methods](docs/guide/methods.md).
 

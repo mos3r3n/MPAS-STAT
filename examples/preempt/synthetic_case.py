@@ -120,6 +120,7 @@ def write_state(path, case, i, lat, lon, hour):
                             ("pressure", grid[2] * 100.0),
                             ("uReconstructZonal", u), ("uReconstructMeridional", v)):
             ds.createVariable(name, "f4", ("Time", "nCells", "nVertLevels"))[:] = value[None]
+        ds.createVariable("surface_pressure", "f4", ("Time", "nCells"))[:] = 101000.0
 
 
 def write_observations(path, case, lat, lon, pressure, values=None):

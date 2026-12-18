@@ -100,6 +100,12 @@ def _mean_wind_at_points(config: PreemptConfig, cell_xyz, point_xyz, levels):
         stack = np.stack([np.asarray(fields[name], dtype=np.float64) for name in ("U", "V", "P")])
         total = stack if total is None else total + stack
     u, v, p = total / config.n_member
+    return wind_at_points(u, v, np.log(p / 100.0), cell_xyz, point_xyz, levels)
+
+
+def wind_at_points(u, v, lnp, cell_xyz, point_xyz, levels):
+    """Wind (2, npoint, nlevel) at points and levels in ln(pressure), averaged
+    over the cells nearest to each point."""
     n_point = len(point_xyz)
     _, owner = cKDTree(point_xyz).query(cell_xyz)
     count = np.bincount(owner, minlength=n_point)
@@ -107,7 +113,7 @@ def _mean_wind_at_points(config: PreemptConfig, cell_xyz, point_xyz, levels):
     _, nearest = cKDTree(cell_xyz).query(point_xyz)
     out = np.empty((2, n_point, len(levels)))
     means = []
-    for field in (u, v, np.log(p / 100.0)):
+    for field in (u, v, lnp):
         mean = np.stack([np.bincount(owner, field[:, k], minlength=n_point) for k in range(field.shape[1])], axis=1)
         mean /= np.maximum(count, 1)[:, None]
         mean[empty] = field[nearest[empty]]
