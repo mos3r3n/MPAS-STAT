@@ -250,8 +250,14 @@ def bootstrap_pool_reduction_ci(ref_pool, exp_pool, n_boot=1000, ci=95, seed=0):
     bootstrap CI over cycles (same resampled cycles for both).
 
     Row i of both pools must be the same cycle (see align_entries). Values
-    present in only one of them are left out of both."""
+    present in only one of them are left out of both, and cycles with no
+    paired value are not resampled."""
     ref_pool, exp_pool = _common_pools(ref_pool, exp_pool)
+    # Resample only cycles both experiments have (see bootstrap_reduction_ci).
+    w = ref_pool["w"]
+    paired = (w > 0).reshape(w.shape[0], -1).any(axis=1)
+    ref_pool, exp_pool = ({k: (v if k == "kind" else v[paired]) for k, v in p.items()}
+                          for p in (ref_pool, exp_pool))
     ntime = ref_pool["w"].shape[0]
     reduction = _reduction(pooled_value(ref_pool), pooled_value(exp_pool))
     if ntime < 2:

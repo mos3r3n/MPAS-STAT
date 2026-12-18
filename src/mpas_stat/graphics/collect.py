@@ -442,11 +442,13 @@ def collect_lat_lon_slice_2d(cfg, stat_name, section_cfg):
                             )
                             if selected_level_index is None:
                                 raise ValueError("lat_lon_3d_slices requires a selected level")
-                        maps.append(_slice_3d_lat_lon_field(
-                            field3d, selected_level_index, len(lat), len(lon)
-                        ))
-                        pool.add(tuple(_slice_3d_lat_lon_field(c, selected_level_index, len(lat), len(lon))
-                                       for c in comps), dt)
+                        # slice everything first, so a failure adds neither the
+                        # map nor its cycle (maps and pool.cycles stay paired)
+                        sliced = tuple(_slice_3d_lat_lon_field(c, selected_level_index,
+                                                               len(lat), len(lon))
+                                       for c in comps)
+                        maps.append(sliced[0])
+                        pool.add(sliced, dt)
                     except Exception as e:
                         _maybe_print_missing(cfg, f"WARNING: missing/invalid {path} in {ncfile}: {e}")
 

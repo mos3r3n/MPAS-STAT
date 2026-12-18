@@ -80,10 +80,16 @@ def bootstrap_reduction_ci(ref_samples, exp_samples, n_boot=1000, ci=95, seed=0)
     if ref_samples.shape != exp_samples.shape:
         raise ValueError(f"Samples of different cycles or shapes cannot be paired: "
                          f"{ref_samples.shape} and {exp_samples.shape}")
-    ntime       = ref_samples.shape[0]
     both        = np.isfinite(ref_samples) & np.isfinite(exp_samples)
     ref_samples = np.where(both, ref_samples, np.nan)
     exp_samples = np.where(both, exp_samples, np.nan)
+    # Resample only cycles with at least one paired value: a cycle missing
+    # from one experiment carries no information, and drawing it would only
+    # shrink the sample at random and widen the interval.
+    paired      = both.reshape(both.shape[0], -1).any(axis=1)
+    ref_samples = ref_samples[paired]
+    exp_samples = exp_samples[paired]
+    ntime       = ref_samples.shape[0]
 
     def _reduction(ref, exp):
         red   = np.full_like(ref, np.nan, dtype=np.float64)

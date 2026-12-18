@@ -1020,6 +1020,24 @@ class TestScorecard(unittest.TestCase):
         self.assertTrue(any(f.endswith(".png") for f in files))
         self.assertTrue(any(f.endswith(".csv") for f in files))
 
+    def test_scorecard_counts_cover_the_compared_cycles(self):
+        """With a cycle missing from Test, the counts on the scorecard are
+        those of the cycles both experiments have."""
+        from mpas_stat.obs.common import obs_diag_file
+        from mpas_stat.obs.scorecard import scorecard_data, scorecard_settings
+        from mpas_stat.core.timeutils import yyyymmddhh_to_datetime
+        config, tmp = self.config, self.tmp
+        path = obs_diag_file(tmp, "tst", "aircraft", yyyymmddhh_to_datetime("2024091312"))
+        os.rename(path, path + ".away")
+        try:
+            data = scorecard_data(config, tmp, "ctl", "tst", "omb", scorecard_settings(config))
+        finally:
+            os.rename(path + ".away", path)
+        t_all = data["rows"].index(("aircraft", "T", "all"))
+        self.assertEqual(data["n_cycles"][t_all, 0], 7)
+        self.assertEqual(data["count_ref"][t_all, 0], data["count_exp"][t_all, 0])
+        self.assertAlmostEqual(data["diff"][t_all, 0], -30.0, delta=2.5)
+
     def test_profile_diff_omb_and_oma_separately(self):
         """Test vs control profiles compare O-B with O-B and O-A with O-A
         (never O-B with O-A), in separate omb/ and oma/ folders."""

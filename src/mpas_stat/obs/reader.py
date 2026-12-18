@@ -2,6 +2,7 @@
 """
 import glob
 import os
+import re
 import sys
 import warnings
 import zlib
@@ -12,6 +13,9 @@ import h5py
 import numpy as np
 
 from .sensor_config import get_obs_config, source_obs_name
+
+
+_SAME_SENSOR_SUFFIX = re.compile(r"([_.-]\d+)*")
 
 
 def _resolve_h5_path(fname: Optional[str]) -> Optional[str]:
@@ -33,7 +37,9 @@ def _resolve_h5_path(fname: Optional[str]) -> Optional[str]:
         matches = [m for m in matches if m.endswith("_ana.h5")]
     elif os.path.basename(fname).startswith("obsout_da_"):
         matches = [m for m in matches if not m.endswith("_ana.h5")]
-    matches = [m for m in matches if not m[len(stem):len(stem) + 1].isalpha()]
+    # Only the same sensor's dated or per-process files (<stem>_<digits>...):
+    # any other continuation may be another sensor (sfc -> sfcship, sfc_ship).
+    matches = [m for m in matches if _SAME_SENSOR_SUFFIX.fullmatch(m[len(stem):-3])]
     if len(matches) > 1:
         print(f"WARNING: {len(matches)} files match {stem}*.h5; using only {matches[-1]}. "
               f"Concatenate per-process files first.")

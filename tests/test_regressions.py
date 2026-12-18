@@ -133,6 +133,26 @@ class TestMissingCycles(unittest.TestCase):
         exp = np.array([[1.0], [np.nan], [3.0]])
         np.testing.assert_allclose(bootstrap_reduction_ci(ref, exp, n_boot=50)[0], 0.0)
 
+    def test_unpaired_cycles_are_not_resampled(self):
+        # Test lacks every other cycle: the interval must equal the one from
+        # the paired cycles alone (resampling empty cycles widens it).
+        rng = np.random.default_rng(1)
+        ref = 1 + 0.3 * rng.standard_normal(20)
+        exp = 0.9 * ref * (1 + 0.05 * rng.standard_normal(20))
+        has = np.arange(20) % 2 == 1
+
+        def pool(v, w):
+            n = len(v)
+            return {"kind": "rms", "w": w[:, None].astype(float),
+                    "m1": np.full((n, 1), np.nan), "m2": (v ** 2)[:, None]}
+        full = bootstrap_pool_reduction_ci(pool(ref, np.ones(20)), pool(exp, has * 1.0), **BOOT)
+        paired = bootstrap_pool_reduction_ci(pool(ref[has], np.ones(10)), pool(exp[has], np.ones(10)),
+                                             **BOOT)
+        np.testing.assert_allclose(full, paired)
+        exp_nan = np.where(has, exp, np.nan)[:, None]
+        np.testing.assert_allclose(bootstrap_reduction_ci(ref[:, None], exp_nan, **BOOT),
+                                   bootstrap_reduction_ci(ref[has, None], exp[has, None], **BOOT))
+
 
 class TestMissingCyclesExample(unittest.TestCase):
     """The documentation figure of examples/model/missing_cycles.py."""
@@ -196,6 +216,8 @@ class TestRadianceReader(unittest.TestCase):
         def touch(name):
             Path(self.root, name).touch()
         touch("obsout_da_sfcship.h5")
+        self.assertIsNone(_resolve_h5_path(os.path.join(self.root, "obsout_da_sfc.h5")))
+        touch("obsout_da_sfc_ship.h5")
         self.assertIsNone(_resolve_h5_path(os.path.join(self.root, "obsout_da_sfc.h5")))
         touch("obsout_da_sfc_2024091700.h5")
         self.assertTrue(_resolve_h5_path(os.path.join(self.root, "obsout_da_sfc.h5")).endswith("sfc_2024091700.h5"))
