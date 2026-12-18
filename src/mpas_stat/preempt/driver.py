@@ -186,6 +186,29 @@ class DistanceUpdate:
         return out
 
 
+def check_eigenproblem(n_mod, n_obs, logger, memory_bytes=None):
+    """Stop before an eigenproblem that cannot fit in memory.
+
+    ``solve`` holds a dense (n, n) matrix with n = min(modulated members,
+    observations), its eigenvectors and a work copy: about 3 n^2 doubles.
+    With 80 members that is 88,560 modulated members, ~190 GB."""
+    n = min(n_mod, n_obs)
+    need = 3.0 * 8.0 * n * n
+    if memory_bytes is None:
+        try:
+            memory_bytes = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+        except (AttributeError, ValueError, OSError):
+            memory_bytes = None
+    if memory_bytes and need > memory_bytes:
+        raise MemoryError(
+            f"localization 'flow' needs about {need / 1e9:.0f} GB for a {n} x {n} eigenproblem, "
+            f"more than this node's {memory_bytes / 1e9:.0f} GB: use fewer members, thin the "
+            "observations, or use localization 'distance'")
+    if n > 15000:
+        logger.warning(f"Large eigenproblem ({n} x {n}, about {need / 1e9:.0f} GB): "
+                       "use fewer members or thin the observations")
+
+
 class FlowUpdate:
     """Member increments with flow-dependent localization (``localization: flow``)."""
 
@@ -195,8 +218,7 @@ class FlowUpdate:
         n = config.n_member
         n_mod = n * (n + 1) * (n + 2) // 6
         logger.info(f"Solving with {n_mod} modulated members and {len(obs.lat)} observations")
-        if min(n_mod, len(obs.lat)) > 15000:
-            logger.warning("This is a large eigenproblem: use fewer members or thin the observations")
+        check_eigenproblem(n_mod, len(obs.lat), logger)
         smoothed = smooth_observations(obs, config.smoothing_km)
         self._w_obs = np.empty_like(smoothed)
         for source in np.unique(obs.source):
