@@ -22,7 +22,7 @@ Each file is one configuration for **both** stages (statistics, then figures).
 | `08_publication_figures.yaml` | Make paper figures: PDF, error bars, fonts, fixed colour ranges, compact scorecard. |
 | `09_legacy_reproduce.yaml` | Reproduce pre-2026-11 results exactly (`statistics.method: legacy`). |
 | `10_single_cycle_manual.yaml` | Compute statistics for one cycle by hand, as each batch job does; shows `experiments.write`. |
-| `11_radar_reflectivity.yaml` | Get radar composite-reflectivity neighbourhood scores (FSS, ETS, …) with METplus. |
+| `11_radar_reflectivity.yaml` | Get radar composite-reflectivity neighbourhood scores (FSS, ETS, …) with METplus. Not yet tested with a real METplus installation (§3.1). |
 | `12_multi_experiment_sensitivity.yaml` | Compare several experiments against one control (e.g. a localization sweep). |
 
 ## Model space

@@ -21,11 +21,13 @@ For every `hofx_forecast` experiment, init cycle and lead:
 It is **O−F only** (no cycling counterpart) and **opt-in**: nothing
 happens unless the configuration has a top-level `radar:` block.
 
-```{admonition} Check one cycle first
+```{admonition} Not yet tested with METplus
 :class: warning
-The MET integration was written against the documented GridStat settings
-and output format and tested with synthetic MET output, not with a real
-MET installation. Run one cycle and check
+The radar product has **not been tested with a real MET/METplus
+installation yet**; that testing is planned. The METplus integration was
+written against the documented GridStat settings and output format, and
+only its handling of synthetic MET output is covered by the tests. If you
+use it before then, run one cycle and check
 `metplus_scratch/.../logs/run_metplus.log` before a full run.
 ```
 

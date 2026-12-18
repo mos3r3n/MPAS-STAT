@@ -153,8 +153,9 @@ python -m mpas_stat.cli.radar_graphics my_radar_config.yaml
 ```
 
 This product is opt-in: it is a no-op unless the config contains a top-level
-`radar:` block. It requires a working METplus installation and is marked
-experimental until validated on your system. See the user guide, §3.
+`radar:` block. It requires a working METplus installation. **It has not
+been tested with a real METplus installation yet** (planned); only synthetic
+MET output is covered by the tests. See the user guide, §3.
 
 ### PBS jobs
 

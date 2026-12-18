@@ -12,7 +12,7 @@ with one graphics engine.
 |---|---|---|
 | Compare forecasts with the verifying analysis | Model space, `mpas-stat-model` | {doc}`guide/model_space` |
 | Compare background, analysis or forecast with observations (O−B, O−A, O−F) | Observation space, `mpas-stat-obs` | {doc}`guide/obs_space` |
-| Score radar reflectivity forecasts as fields (FSS, ETS) | Radar, `mpas-stat-radar` | {doc}`guide/radar` |
+| Score radar reflectivity forecasts as fields (FSS, ETS); not yet tested with METplus | Radar, `mpas-stat-radar` | {doc}`guide/radar` |
 | Verify precipitation | planned | {doc}`guide/radar` (§3.2) |
 | Tune observation errors or check the ensemble spread | Observation-space diagnostics | {doc}`guide/methods` (§6.6–6.9) |
 | Update an ensemble forecast with new observations, without rerunning the model | `mpas-stat-preempt` | {doc}`guide/preempt` |
