@@ -1,0 +1,74 @@
+# Preemptive ensemble forecast: one forecast ensemble, one valid time.
+# Guide: docs/guide/preempt.md
+#
+# The PBS driver (scripts/run_preempt_fcst.ksh) replaces the placeholder
+# values forecastFile / outputFile / gridFile / obsFile / obsSummaryFile /
+# nMember / hoursAfterObs / nProcesses with sed before each run. For a
+# manual run, replace them with real paths/values.
+forecast_file: forecastFile        # member template, e.g. .../mem{:03d}/mpasout.<valid>.nc
+output_file: outputFile            # member template
+grid_file: gridFile                # any file of this mesh with latCell, lonCell
+n_member: nMember
+
+# Deterministic forecast for the same valid time, updated with the
+# ensemble-mean increment (optional).
+control_file: null
+control_output_file: null
+
+# Ensemble-DA files with hofx0_1 ... hofx0_<n_member>. "{obs}" is the sensor
+# name. Member i here and member i of forecast_file must be the SAME model
+# integration (guide, section 6.2).
+obs_files:
+  - obsFile
+
+# A list of names, or a mapping with per-sensor settings:
+#   sfc: {horizontal_cutoff_km: 200, vertical_cutoff_lnp: 0.3, variables: [stationPressure]}
+sensors:
+  - sondes
+  - aircraft
+  - satwind
+  - sfc
+
+# Raw MPAS fields to update; null = every field the default model-space
+# statistics need (winds, theta, qv, pressure, 2-m/10-m fields, surface_pressure).
+variables: null
+
+update: ensemble                   # ensemble (mean and perturbations) | mean (mean only)
+rtpp: 0.0                          # relaxation of the perturbations to the prior, 0..1
+rtbf: 0.0                          # relaxation of the whole update to the original forecast, 0..1
+
+# Observation influence, above 0 and up to 1: errors are divided by it. Lower
+# it with lead time if the update overshoots at long leads.
+influence: 1.0
+
+# Localization:
+#   distance: local analyses with Gaspari-Cohn functions (LETKF)
+#   flow:     cubed correlations of the smoothed ensemble, which move with the
+#             flow (Brook, Bishop and Protat 2026); one analysis for the domain
+localization: distance
+
+# --- flow ---
+smoothing_km: 100.0                # smoothing scale of the members; 0 = none
+smoothing_epsilon: 0.01            # fades the update where the smoothed spread is small
+
+# --- distance ---
+# Gaspari-Cohn localization. The cutoff is the distance where it reaches
+# zero; 0 = none. Start from the values of your LETKF.
+horizontal_cutoff_km: 500.0
+vertical_cutoff_lnp: 0.6           # in ln(pressure)
+
+# Move the localization with the flow: upstream displacement = factor x
+# ensemble-mean wind x hours_after_obs. 0 = fixed.
+advection_factor: 0.0
+hours_after_obs: hoursAfterObs     # forecast valid time minus observation time
+
+# Weights are computed on a coarse grid and interpolated. null = a quarter of
+# the smallest cutoff; weight_spacing_km 0 = at every cell (slow).
+weight_spacing_km: null
+weight_spacing_lnp: null
+
+obs_summary_file: obsSummaryFile   # CSV: fit to the assimilated observations; null = log only
+cell_block: 5000                   # cells in memory at a time; lower it if memory is short
+n_processes: nProcesses
+verbose: true
+overwrite: true

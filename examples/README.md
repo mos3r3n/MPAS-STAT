@@ -50,6 +50,14 @@ cycle). `*_graphic_*.yaml` files are for `mpas-stat-graphics` [model_graphics].
 | `07_graphic_publication.yaml` | Make paper figures for model space. |
 | `08_graphic_legacy.yaml` | Reproduce pre-2026-11 model-space figures. |
 
+## Preemptive forecasts (`examples/preempt/`)
+
+| File | Use it to… |
+|---|---|
+| `01_regional_letkf.yaml` | Update one lead time of an ensemble forecast with the next cycle's observations (`mpas-stat-preempt` [preempt]), then verify it with `mpas-stat-model`. |
+| `02_flow_localization.yaml` | The same with the flow-dependent localization of Brook, Bishop and Protat (2026). |
+| `synthetic_case.py` | Run the whole chain on synthetic data and draw its figures; needs no input files. |
+
 ## Where the settings are explained
 
 - What the figures look like: [`docs/gallery.md`](../docs/gallery.md).

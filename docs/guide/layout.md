@@ -6,19 +6,22 @@ MPAS-STAT/
 │   ├── model_input.yaml        model space: statistics
 │   ├── model_graphic.yaml      model space: figures
 │   ├── obs_input.yaml          observation space: statistics (per cycle, PBS)
-│   └── obs_graphic.yaml        observation space: figures and error tables
-├── examples/                   ready-made configurations by task (obs/, model/)
+│   ├── obs_graphic.yaml        observation space: figures and error tables
+│   └── preempt_input.yaml      preemptive forecasts
+├── examples/                   ready-made configurations by task (obs/, model/, preempt/)
 ├── scripts/                    PBS jobs for the statistics stage
 │   ├── run_verify_model.ksh          cycling, model space
 │   ├── run_verify_model_fcst.ksh     extended forecasts, model space
 │   ├── run_verify_obs.ksh            cycling (O−B, O−A)
-│   └── run_verify_obs_fcst.ksh       extended forecasts (O−F)
+│   ├── run_verify_obs_fcst.ksh       extended forecasts (O−F)
+│   └── run_preempt_fcst.ksh          preemptive update of extended ensemble forecasts
 ├── src/mpas_stat/
 │   ├── cli/                    command-line entry points
 │   ├── core/                   shared: pooling, bootstrap, grouping, time, job runner
 │   ├── model/                  model-space statistics
 │   ├── obs/                    observation-space statistics and figures
 │   ├── graphics/               plotting engine shared by both sides
+│   ├── preempt/                preemptive ensemble forecasts
 │   └── radar/                  optional radar reflectivity product
 ├── tests/                      unit tests (pytest), synthetic data only
 ├── docs/                       this documentation (Sphinx)

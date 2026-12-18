@@ -41,6 +41,14 @@ graphics configurations (`*_graphic_*.yaml`) are separate files.
 | `07_graphic_publication.yaml` | Make paper figures for model space. |
 | `08_graphic_legacy.yaml` | Reproduce pre-2026-11 model-space figures. |
 
+## Preemptive forecasts
+
+| File | Use it to… |
+|---|---|
+| `01_regional_letkf.yaml` | Update one lead time of an ensemble forecast with the next cycle's observations (`mpas-stat-preempt`), then verify it with `mpas-stat-model`. |
+| `02_flow_localization.yaml` | The same with the flow-dependent localization of Brook, Bishop and Protat (2026). |
+| `synthetic_case.py` | Run the whole chain on synthetic data and draw its figures; needs no input files. |
+
 ## Files
 
 ### `obs/01_compare_two_experiments.yaml`
@@ -160,5 +168,17 @@ graphics configurations (`*_graphic_*.yaml`) are separate files.
 ### `model/08_graphic_legacy.yaml`
 
 ```{literalinclude} ../examples/model/08_graphic_legacy.yaml
+:language: yaml
+```
+
+### `preempt/01_regional_letkf.yaml`
+
+```{literalinclude} ../examples/preempt/01_regional_letkf.yaml
+:language: yaml
+```
+
+### `preempt/02_flow_localization.yaml`
+
+```{literalinclude} ../examples/preempt/02_flow_localization.yaml
 :language: yaml
 ```
