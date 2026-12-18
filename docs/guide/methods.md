@@ -39,6 +39,23 @@ confidence intervals resample whole cycles and re-pool. `mean` restores the
 plain average of per-cycle statistics, in which a cycle with 5 observations
 counts as much as one with 5,000.
 
+Comparisons with the reference experiment (percent differences, significance,
+scorecards) use only the cycles, levels and boxes that **both** experiments have,
+paired by date. A cycle missing from one of them is left out of both.
+
+```{figure} ../gallery/missing_cycles.png
+:width: 100%
+
+Synthetic example: Test has 10 % lower RMSE at every level and cycle, but lacks
+the cycle with the largest errors. Pairing by date recovers the 10 %. Pairing by
+position in the list, as versions before December 2026 did, gives 21 %. Drawn by
+`examples/model/missing_cycles.py`.
+```
+
+Curves and maps of a single experiment use all of **its own** cycles. In this
+example the two RMSE curves themselves are therefore 19 % apart, so compare
+experiments with the difference figures, or remove the cycle from both.
+
 ## 5.3 Ensemble spread
 
 Per grid point or observation, spread is the ensemble standard deviation

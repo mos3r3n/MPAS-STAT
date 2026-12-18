@@ -222,8 +222,11 @@ def scorecard_data(config, diag_base_dir, ref, exp, diagtype, settings, sensors=
                     warnings.simplefilter("ignore", RuntimeWarning)
                     red, rlo, rhi = bootstrap_pool_reduction_ci(
                         pr, pe, n_boot=boot["n_boot"], ci=boot["ci"], seed=boot["seed"])
-                cref, cexp = pr["w"].sum(0), pe["w"].sum(0)
-                ncyc = ((pr["w"] > 0) & (pe["w"] > 0)).sum(0)
+                # counts over the cycles actually compared (both have data)
+                paired = (pr["w"] > 0) & (pe["w"] > 0)
+                cref = np.where(paired, pr["w"], 0.0).sum(0)
+                cexp = np.where(paired, pe["w"], 0.0).sum(0)
+                ncyc = paired.sum(0)
                 for irow, j in enumerate(row_index):
                     block[irow, icol] = (-red[j], -rhi[j], -rlo[j], cref[j], cexp[j], ncyc[j])
                 any_data = True

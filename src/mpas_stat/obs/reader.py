@@ -2,6 +2,7 @@
 """
 import glob
 import os
+import re
 import sys
 import warnings
 import zlib
@@ -14,12 +15,17 @@ import numpy as np
 from .sensor_config import get_obs_config, source_obs_name
 
 
+_SAME_SENSOR_SUFFIX = re.compile(r"([_.-]\d+)*")
+
+
 def _resolve_h5_path(fname: Optional[str]) -> Optional[str]:
     """Resolve an obsout_*.h5 path, falling back to a wildcard match.
 
     The fallback is deliberately conservative: a missing background file
     must never resolve to the separate `..._ana.h5` ensemble-analysis file,
-    which would silently use OMA where OMB was requested.
+    which would silently use OMA where OMB was requested, and a missing
+    sensor must never resolve to another one whose name starts the same
+    (sfc -> sfcship).
     """
     if fname is None:
         return None
@@ -31,7 +37,23 @@ def _resolve_h5_path(fname: Optional[str]) -> Optional[str]:
         matches = [m for m in matches if m.endswith("_ana.h5")]
     elif os.path.basename(fname).startswith("obsout_da_"):
         matches = [m for m in matches if not m.endswith("_ana.h5")]
+    # Only the same sensor's dated or per-process files (<stem>_<digits>...):
+    # any other continuation may be another sensor (sfc -> sfcship, sfc_ship).
+    matches = [m for m in matches if _SAME_SENSOR_SUFFIX.fullmatch(m[len(stem):-3])]
+    if len(matches) > 1:
+        print(f"WARNING: {len(matches)} files match {stem}*.h5; using only {matches[-1]}. "
+              f"Concatenate per-process files first.")
     return matches[-1] if matches else None
+
+
+def channel_numbers(f, n_channel: int) -> np.ndarray:
+    """Channel number of each column of a radiance file: its Channel
+    coordinate if that is usable, else 1, 2, ..."""
+    if "Channel" in f and isinstance(f["Channel"], h5py.Dataset):
+        channels = np.asarray(f["Channel"][...]).reshape(-1)
+        if channels.size == n_channel and np.all(channels > 0) and np.unique(channels).size == n_channel:
+            return channels.astype(np.int64)
+    return np.arange(1, n_channel + 1)
 
 
 def build_filename(base_dir: str, exp_name: str, exp_type: str, exp_member: int,
@@ -309,7 +331,11 @@ def load_observation_data(filename: str, diag_obs: str, diag_var: Union[str, int
         with h5py.File(filename, 'r') as f:
             if bin_method == 3:  # radiances: one channel of brightnessTemperature
                 def read(group):
-                    return f[group]['brightnessTemperature'][:, diag_var-1]
+                    data = f[group]['brightnessTemperature']
+                    column = np.flatnonzero(channel_numbers(f, data.shape[1]) == diag_var)
+                    if not column.size:
+                        raise KeyError(f"channel {diag_var} is not in the file")
+                    return data[:, int(column[0])]
             else:
                 def read(group):
                     return f[group][diag_var][:]
@@ -354,7 +380,9 @@ def load_observation_data(filename: str, diag_obs: str, diag_var: Union[str, int
                 # Current LETKF/GETKF output has no EffectiveQC group.
                 obserr = read('ObsError')
                 if bin_method == 3:
-                    obs_vector['qc'] = np.where(np.isnan(obserr), 99, 0)
+                    # Rejected: NaN, or a fill value (either sign).
+                    with np.errstate(invalid="ignore"):
+                        obs_vector['qc'] = np.where((obserr > 0.) & (obserr < 1.0e10), 0, 99)
                 else:
                     obs_vector['qc'] = np.where((obserr > 0.) & (obserr <= 10000.), 0, np.nan)
 

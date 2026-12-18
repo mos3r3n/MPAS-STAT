@@ -16,6 +16,7 @@ import numpy as np
 
 from .binning import _apply_domain_mask
 from .matching import observation_keys
+from .reader import channel_numbers
 
 __all__ = ["CHANNEL_COV_KEYS", "correlation_channels", "departure_matrix", "pair_rows",
            "channel_covariance", "correlation_from_cov"]
@@ -42,7 +43,7 @@ def correlation_channels(settings, diag_obs, configured, bak_file=None):
         with h5py.File(bak_file, "r") as f:
             for grp in ("ombg", "ObsValue", "hofx0", "hofx"):
                 if grp in f and "brightnessTemperature" in f[grp]:
-                    return list(range(1, f[grp]["brightnessTemperature"].shape[1] + 1))
+                    return [int(c) for c in channel_numbers(f, f[grp]["brightnessTemperature"].shape[1])]
         return [int(c) for c in configured]
     return [int(c) for c in choice]
 

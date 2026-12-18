@@ -40,6 +40,7 @@ graphics configurations (`*_graphic_*.yaml`) are separate files.
 | `06_graphic_ensemble_spread.yaml` | Plot ensemble-mean RMSE next to spread. |
 | `07_graphic_publication.yaml` | Make paper figures for model space. |
 | `08_graphic_legacy.yaml` | Reproduce pre-2026-11 model-space figures. |
+| `missing_cycles.py` | See how experiments with different missing cycles are compared (script, synthetic data). |
 
 ## Files
 

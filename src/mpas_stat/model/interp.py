@@ -8,7 +8,7 @@ import numpy as np
 from typing import Dict, List, Optional, Tuple
 
 try:
-    from numba import njit, prange, set_num_threads, get_num_threads
+    from numba import config as numba_config, njit, prange, set_num_threads, get_num_threads
     HAS_NUMBA = True
 except ImportError:
     HAS_NUMBA = False
@@ -19,7 +19,9 @@ def configure_numba_threads(n_threads: Optional[int] = None) -> int:
     if not HAS_NUMBA:
         return 1
     if n_threads is not None and n_threads > 0:
-        set_num_threads(int(n_threads))
+        # More than numba was started with (NUMBA_NUM_THREADS, else the number
+        # of cores) is an error.
+        set_num_threads(min(int(n_threads), numba_config.NUMBA_NUM_THREADS))
     return get_num_threads()
 
 
@@ -108,6 +110,29 @@ def _pack_profile_coord_arrays(
             idx_pack[i, :n] = idx
 
     return coord_pack, idx_pack, lengths
+
+
+def _pack_monotonic_profiles(vert_coord, log_space):
+    """Same result as _pack_profile_coord_arrays(*_prepare_profile_coord_arrays())
+    without a loop over columns, for the usual case that every column is
+    finite and strictly increasing, or strictly decreasing. Else None."""
+    coord = np.asarray(vert_coord, dtype=np.float64)
+    npoints, nz = coord.shape
+    if nz < 2 or not npoints:
+        return None
+    decreasing = coord[0, 0] > coord[0, -1]
+    if decreasing:
+        coord = coord[:, ::-1]
+    # False for NaN; infinities can only be at the ends.
+    if not (np.all(np.diff(coord, axis=1) > 0) and np.all(np.isfinite(coord[:, [0, -1]]))):
+        return None
+    if log_space:
+        if not np.all(coord[:, 0] > 0.0):
+            return None
+        coord = np.log(coord)
+    index = np.arange(nz, dtype=np.int32)
+    index = np.broadcast_to(index[::-1] if decreasing else index, coord.shape)
+    return np.ascontiguousarray(coord), np.ascontiguousarray(index), np.full(npoints, nz, dtype=np.int32)
 
 
 if HAS_NUMBA:
@@ -221,11 +246,13 @@ def build_interp_coefficients_by_level(
 
     target_vals = np.log(target_levels) if log_space else target_levels
 
-    coord_list, idx_list = _prepare_profile_coord_arrays(
-        vert_coord,
-        log_space=log_space,
-    )
-    coord_pack, idx_pack, lengths = _pack_profile_coord_arrays(coord_list, idx_list)
+    packed = _pack_monotonic_profiles(vert_coord, log_space)
+    if packed is None:
+        packed = _pack_profile_coord_arrays(*_prepare_profile_coord_arrays(
+            vert_coord,
+            log_space=log_space,
+        ))
+    coord_pack, idx_pack, lengths = packed
 
     if use_numba and HAS_NUMBA:
         k0, k1, w, valid_target = _build_interp_coefficients_by_level_numba(

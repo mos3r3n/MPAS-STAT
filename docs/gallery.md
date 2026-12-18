@@ -21,6 +21,13 @@ the small regional case from the test suite.
 | [![](gallery/obs_time_level.png)](guide/obs_space.md#comparison-with-the-reference) | [![](gallery/obs_scorecard.png)](guide/obs_space.md#scorecard) | [![](gallery/obs_omf_lead.png)](guide/obs_space.md#forecasts-of) |
 | Cycle–pressure section | Scorecard | O−F against lead |
 
+## Method illustrations
+
+| |
+|:---:|
+| [![](gallery/missing_cycles.png)](guide/methods.md#52-pooling-over-cycles-time_aggregation-pooled) |
+| Comparison when one experiment lacks a cycle |
+
 ## Error and ensemble diagnostics
 
 | | | |
