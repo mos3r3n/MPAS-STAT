@@ -72,13 +72,34 @@ def _analysis_members(path, sensor, variable, bin_method, data, n_member, settin
     return members
 
 
+PEAK_LEVEL = "pressure_level_at_peak_of_weightingfunction"
+
+
 def _peak_levels(path, channel, n_obs):
-    """Level of the weighting-function peak, counted from the model top."""
+    """Level of the weighting-function peak, counted from the model top;
+    None if the file has no such variable for ``channel``.
+
+    MPAS-JEDI ydiags files keep it in the ObsDiag group, one variable per
+    channel; the file root and a (location, channel) array are accepted too."""
     if path is None:
         return np.full(n_obs, np.nan)
     with h5py.File(path, "r") as f:
-        peak = np.asarray(f[f"pressure_level_at_peak_of_weightingfunction_{channel}"][...], dtype=np.float64)
-    peak = peak.reshape(len(peak), -1)[:, 0]
+        peak = None
+        for name in (f"ObsDiag/{PEAK_LEVEL}_{channel}", f"{PEAK_LEVEL}_{channel}"):
+            if name in f:
+                peak = np.asarray(f[name][...], dtype=np.float64).reshape(n_obs, -1)[:, 0]
+                break
+        if peak is None:
+            for name in (f"ObsDiag/{PEAK_LEVEL}", PEAK_LEVEL):
+                if name in f and f[name].ndim == 2:
+                    numbers = (np.asarray(f["Channel"][...]).reshape(-1) if "Channel" in f
+                               else np.arange(1, f[name].shape[1] + 1))
+                    column = np.flatnonzero(numbers == int(channel))
+                    if column.size:
+                        peak = np.asarray(f[name][:, int(column[0])], dtype=np.float64)
+                    break
+    if peak is None:
+        return None
     return np.where((peak >= 0) & (peak < 1000), peak, np.nan)
 
 
@@ -129,6 +150,10 @@ def load_observations(config, logger) -> ObsVector:
                         logger.warning(f"{name}: no {path_ydiag}, so no vertical localization")
                         path_ydiag = None
                     peak = _peak_levels(path_ydiag, variable, members.shape[1])
+                    if peak is None:
+                        logger.warning(f"{name}: no {PEAK_LEVEL} for channel {variable} in "
+                                       f"{path_ydiag}, so no vertical localization")
+                        peak = np.full(members.shape[1], np.nan)
                 qc = np.zeros(members.shape[1]) if data["qc"] is None else data["qc"]
                 lnp = (np.full(members.shape[1], np.nan) if sensor_config.bin_method == LATITUDE
                        else _ln_pressure(data, members.shape[1], surface=sensor.startswith("sfc")))

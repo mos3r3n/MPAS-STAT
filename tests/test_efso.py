@@ -293,6 +293,20 @@ class TestEfso(EfsoCase):
                       ydiag_files=[os.path.join(self.root, "ydiag_{obs}.nc4")])
         with nc4.Dataset(os.path.join(self.root, "rad.nc")) as ds:      # second level from the top
             np.testing.assert_allclose(ds["pressure"][:], np.geomspace(1000.0, 200.0, N_LEVEL)[-2], rtol=1e-4)
+        # MPAS-JEDI ydiags layout: the ObsDiag group
+        with h5py.File(os.path.join(self.root, "ydiag_amsua_n19.nc4"), "w") as f:
+            f["ObsDiag/pressure_level_at_peak_of_weightingfunction_5"] = np.full((N_OBS, 1), 1.0)
+        self.run_case("rad_group", sensors={"amsua_n19": {"variables": [5]}},
+                      ydiag_files=[os.path.join(self.root, "ydiag_{obs}.nc4")])
+        with nc4.Dataset(os.path.join(self.root, "rad_group.nc")) as ds:
+            np.testing.assert_allclose(ds["pressure"][:], np.geomspace(1000.0, 200.0, N_LEVEL)[-2], rtol=1e-4)
+        # no peak level for this channel: a warning, not a crash
+        with h5py.File(os.path.join(self.root, "ydiag_amsua_n19.nc4"), "w") as f:
+            f["ObsDiag/pressure_level_at_peak_of_weightingfunction_6"] = np.full((N_OBS, 1), 1.0)
+        self.run_case("rad_none", sensors={"amsua_n19": {"variables": [5]}},
+                      ydiag_files=[os.path.join(self.root, "ydiag_{obs}.nc4")])
+        with nc4.Dataset(os.path.join(self.root, "rad_none.nc")) as ds:
+            self.assertTrue(np.all(np.isnan(np.asarray(ds["pressure"][:], dtype=float))))
 
     def write_surface(self, name, variable, members, obs, error, meta, skip=()):
         """obsout file of ``sfc`` stations at the first cells."""
@@ -393,7 +407,9 @@ class TestEfsoConfig(unittest.TestCase):
                    {"ydiag_files": ["a", "b"]}, {"hours_after_obs": None}, {"target_region": [0, 1]},
                    {"sensors": {"sfc": {"cutoff": 1}}}, {"verify_against": "radar"},
                    {"verify_against": "observations"},
-                   {"verify_against": "observations", "verify_obs_files": ["a"]}):
+                   {"verify_against": "observations", "verify_obs_files": ["a"]},
+                   {"method": "ensemble", "analysis_obs_files": EfsoConfig().obs_files,
+                    "background_forecast": EfsoConfig().forecast_file}):
             with self.subTest(**kw), self.assertRaises(ValueError):
                 EfsoConfig(**{**good, **kw}).validate()
 

@@ -96,6 +96,9 @@ class EfsoConfig:
                 raise ValueError("forecast_file must be a member template")
             if self.method == "ensemble" and not self.background_forecast:
                 raise ValueError("method 'ensemble' needs background_forecast, the mean forecast from the background")
+            if self.method == "ensemble" and self.background_forecast == self.forecast_file:
+                raise ValueError("method 'ensemble': background_forecast (from the background) must differ from "
+                                 "forecast_file (from the analysis), or the error change is zero")
         else:
             if not self.verify_obs_files:
                 raise ValueError("verify_against 'observations' needs verify_obs_files")
