@@ -1,0 +1,27 @@
+# EFSO for a global 80-member LETKF with separate background and analysis
+# HofX directories: 6-h forecast error, moist norm, radiances included.
+#
+#   mpiexec -n 16 mpas-stat-efso examples/efso/01_global_lgetkf.yaml
+#
+# Look first at: the last log lines. The sum of the impacts should be close to
+# the actual change of forecast error. If not, check the localization.
+method: ensemble
+forecast_file: /path/to/CyclingFC/2018041812/mem{:03d}/mpasout.2018-04-18_18.00.00.nc
+n_member: 80
+verification_file: /path/to/CyclingDA/2018041818/an/mean/mpasout.2018-04-18_18.00.00.nc
+analysis_forecast: /path/to/ExtendedFC/2018041812/mpasout.2018-04-18_18.00.00.nc       # from the mean analysis
+background_forecast: /path/to/ExtendedFC/2018041806/mpasout.2018-04-18_18.00.00.nc     # from the previous one
+grid_file: /path/to/template/invariant.655362.nc
+
+obs_files: ["/path/to/CyclingDA/2018041812/dbBak/obsout_da_{obs}.h5"]
+analysis_obs_files: ["/path/to/CyclingDA/2018041812/dbAna/obsout_da_{obs}.h5"]
+ydiag_files: ["/path/to/CyclingDA/2018041812/dbBak/ydiags_da_{obs}.nc4"]
+sensors: [sfc, sondes, aircraft, satwind, satwnd, mhs_n18, mhs_n19, amsua_n18, amsua_n19, amsua_aqua]
+
+horizontal_cutoff_km: 1200.0
+vertical_cutoff_lnp: 1.0
+advection_factor: 0.75
+hours_after_obs: 6
+output_file: /path/to/EFSO/2018041812/efso.2018-04-18_12.00.00.nc
+summary_file: /path/to/EFSO/2018041812/efso_summary.csv
+n_processes: 8

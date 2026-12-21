@@ -17,6 +17,11 @@ O−F (OMF)
 H(x), HofX
   The model state mapped to an observation: the simulated observation.
 
+EFSO
+  Ensemble forecast sensitivity to observations: the estimated change of
+  forecast error due to each assimilated observation (§7). Negative
+  means the observation reduced the error.
+
 Preemptive forecast
   An existing ensemble forecast updated with observations that arrived
   after it started, through ensemble covariances and without a model run

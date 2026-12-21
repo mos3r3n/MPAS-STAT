@@ -80,8 +80,10 @@ The code cannot detect a mismatch. To check it, compare member `i` of the two
 runs at T1.
 
 The obsout files need `hofx0_1 … hofx0_<n_member>`, `ObsError` and `ombg` (or
-`ObsValue`). QC and errors are read as in §2, flag 19 included. GNSS-RO is
-not supported, because its HofX group holds a percentage innovation.
+`ObsValue`). QC and errors are read as in §2, flag 19 included. For GNSS-RO the
+members' HofX are the simulated bending angles (files whose `hofx0_<i>` hold the
+percent innovation instead are converted back), and its level comes from
+`MetaData/height`.
 
 ## 6.3 Workflow
 

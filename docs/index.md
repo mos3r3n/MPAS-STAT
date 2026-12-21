@@ -42,6 +42,7 @@ guide/model_space
 guide/obs_space
 guide/radar
 guide/preempt
+guide/efso
 guide/conventions
 guide/layout
 guide/methods

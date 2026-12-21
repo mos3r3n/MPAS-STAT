@@ -2,7 +2,7 @@
 
 The annotated templates below list every option with its default. The
 user guide explains them in context: {doc}`guide/model_space` (§1.3–1.5),
-{doc}`guide/obs_space` (§2.3), {doc}`guide/preempt` (§6) and {doc}`guide/methods` (statistics methods).
+{doc}`guide/obs_space` (§2.3), {doc}`guide/preempt` (§6), {doc}`guide/efso` (§7) and {doc}`guide/methods` (statistics methods).
 
 | Template | Used by |
 |---|---|
@@ -11,6 +11,8 @@ user guide explains them in context: {doc}`guide/model_space` (§1.3–1.5),
 | `configs/obs_input.yaml` | `scripts/run_verify_obs*.ksh` (per experiment and cycle) |
 | `configs/obs_graphic.yaml` | `mpas-stat-obs-plot`, `mpas-stat-obs-errors` |
 | `configs/preempt_input.yaml` | `mpas-stat-preempt` (one forecast valid time per run) |
+| `configs/efso_input.yaml` | `mpas-stat-efso` (one analysis time per run) |
+| `configs/efso_graphic.yaml` | `mpas-stat-efso-plot` |
 
 ## `model_graphic.yaml`
 
@@ -39,5 +41,17 @@ user guide explains them in context: {doc}`guide/model_space` (§1.3–1.5),
 ## `preempt_input.yaml`
 
 ```{literalinclude} ../configs/preempt_input.yaml
+:language: yaml
+```
+
+## `efso_input.yaml`
+
+```{literalinclude} ../configs/efso_input.yaml
+:language: yaml
+```
+
+## `efso_graphic.yaml`
+
+```{literalinclude} ../configs/efso_graphic.yaml
 :language: yaml
 ```

@@ -1,0 +1,32 @@
+# Figures of observation impact (mpas-stat-efso-plot). Reads
+#   <base_dir>/<experiment>/EFSO/<cycle>/efso.<date>.nc
+paths:
+  base_dir: /path/to/regional_mpasjedi
+  out_dir: /path/to/figures
+
+experiment: exp_letkf
+
+time:
+  start: 2024091706
+  end: 2024092700
+  interval_hours: 6
+
+term: total                        # total | KE | PE | ME
+group_by: sensor                   # sensor | variable (one bar per channel or variable)
+
+maps: true
+map_sources: null                  # e.g. [sondes, aircraft]; null = all
+map_bin_width: 2.0                 # degrees
+map_extent: null                   # [lat_min, lat_max, lon_min, lon_max]; null = the observations
+
+# One figure per platform and term in <out_dir>/maps/efso_map_<platform>_<term>.png:
+# a map per variable or channel (skipped if it has no valid impacts), then their sum.
+platform_maps: true
+map_terms: null                    # null = KE, PE, ME and Total
+map_columns: 3
+coastline_resolution: 110m         # Cartopy coastlines: 110m | 50m | 10m (maps without Cartopy have none)
+
+source_labels: null                # names in the figures, e.g. {sfc: Surface stations}
+
+bootstrap: {n_boot: 1000, ci: 95}
+figure_format: png

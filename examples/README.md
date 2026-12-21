@@ -58,6 +58,13 @@ cycle). `*_graphic_*.yaml` files are for `mpas-stat-graphics` [model_graphics].
 | `02_flow_localization.yaml` | The same with the flow-dependent localization of Brook, Bishop and Protat (2026). |
 | `synthetic_case.py` | Run the whole chain on synthetic data and draw its figures; needs no input files. |
 
+## Observation impact (`examples/efso/`)
+
+| File | Use it to… |
+|---|---|
+| `01_global_lgetkf.yaml` | Estimate the impact of every observation of one global LETKF analysis (`mpas-stat-efso`). |
+| `synthetic_case.py` | Run EFSO on synthetic data, compare it with data denial and draw the figures; needs no input files. |
+
 ## Where the settings are explained
 
 - What the figures look like: [`docs/gallery.md`](../docs/gallery.md).

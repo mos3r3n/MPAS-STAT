@@ -16,6 +16,17 @@ DEFAULT_VARIABLES = [
 _SENSOR_KEYS = {"variables", "horizontal_cutoff_km", "vertical_cutoff_lnp"}
 
 
+def sensor_options(sensors) -> Dict[str, Dict[str, Any]]:
+    """{sensor: overrides} from a list of names or a mapping."""
+    options = ({name: dict(value or {}) for name, value in sensors.items()} if isinstance(sensors, dict)
+               else {name: {} for name in sensors})
+    for name, value in options.items():
+        unknown = set(value) - _SENSOR_KEYS
+        if unknown:
+            raise ValueError(f"Unknown option(s) for sensor {name}: {sorted(unknown)}")
+    return options
+
+
 @dataclass
 class PreemptConfig:
     """Configuration of one preemptive update: one ensemble, one valid time."""
@@ -121,13 +132,8 @@ class PreemptConfig:
             raise ValueError("cell_block and n_processes must be at least 1")
         if not self.obs_files or not self.sensors:
             raise ValueError("obs_files and sensors must not be empty")
-        for name, options in self.sensor_options().items():
-            unknown = set(options) - _SENSOR_KEYS
-            if unknown:
-                raise ValueError(f"Unknown option(s) for sensor {name}: {sorted(unknown)}")
+        self.sensor_options()
 
     def sensor_options(self) -> Dict[str, Dict[str, Any]]:
         """{sensor: overrides}, whichever way ``sensors`` is written."""
-        if isinstance(self.sensors, dict):
-            return {name: dict(options or {}) for name, options in self.sensors.items()}
-        return {name: {} for name in self.sensors}
+        return sensor_options(self.sensors)
