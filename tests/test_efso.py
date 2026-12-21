@@ -378,6 +378,9 @@ class TestEfsoTestCase(unittest.TestCase):
             denial = case.main(["--out", out, "--quick"])
             for figure in ("efso_summary.png", "efso_map.png", "efso_denial.png", "efso_verification.png"):
                 self.assertTrue((Path(out) / "figures" / figure).is_file(), figure)
+            for term in ("KE", "PE", "ME", "Total"):
+                figure = Path(out) / "figures" / "maps" / f"efso_map_sondes_{term}.png"
+                self.assertTrue(figure.is_file(), figure)
             totals = {name: 0.0 for name in denial}
             for path in (Path(out) / "exp" / "EFSO").glob("*/*.nc"):
                 with nc4.Dataset(path) as ds:
@@ -416,3 +419,24 @@ class TestEfsoConfig(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestEfsoPlatformMaps(unittest.TestCase):
+    """One figure per platform and term; empty variables get no panel."""
+
+    def test_panels(self):
+        from mpas_stat.efso.plot import plot_platform_maps
+        rng = np.random.default_rng(3)
+        names = np.array(["amsua_n19:5"] * 50 + ["amsua_n19:9"] * 50 + ["sondes:windEastward"] * 50
+                         + ["sondes:specificHumidity"] * 50)
+        impact = rng.standard_normal((3, names.size))
+        impact[:, 50:100] = np.nan                                     # channel 9 invalid
+        impact[2, 100:150] = 0.0                                       # no ME from winds
+        cycles = [(names, rng.uniform(-60, 60, names.size), rng.uniform(0, 360, names.size), impact,
+                   ["KE", "PE", "ME"])]
+        with tempfile.TemporaryDirectory() as out:
+            drawn = plot_platform_maps(cycles, {"paths": {"out_dir": out}, "map_bin_width": 10.0})
+            self.assertEqual(len(list((Path(out) / "maps").glob("*.png"))), 8)
+        self.assertEqual(drawn[("amsua_n19", "Total")], ["Channel 5"])
+        self.assertEqual(drawn[("sondes", "KE")], ["windEastward", "specificHumidity", "Sum of all variables"])
+        self.assertEqual(drawn[("sondes", "ME")], ["specificHumidity"])

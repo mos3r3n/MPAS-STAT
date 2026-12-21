@@ -171,6 +171,14 @@ again. Choose verifying data that cover the variables and levels you care about.
 Impact summed in boxes, from `mpas-stat-efso-plot`.
 ```
 
+`mpas-stat-efso-plot` also draws one figure per platform and term in
+`<out_dir>/maps/efso_map_<platform>_<term>.png`, for KE, PE, ME and Total: a map
+for every variable or channel, then their sum in the last panel. A variable or
+channel without valid impacts for that term (winds in ME, for example) gets no
+panel. The maps have coastlines when Cartopy is installed. Settings:
+`platform_maps`, `map_terms`, `map_columns`, `coastline_resolution` and
+`map_bin_width` (see `configs/efso_graphic.yaml`).
+
 ## 7.7 Interpreting the results
 
 - Even good observations are beneficial only part of the time, often little more
