@@ -187,8 +187,12 @@ panel. The maps have coastlines when Cartopy is installed. Settings:
   correlated with the forecast's, which favours observations that agree with the model.
 - Use the localization of the assimilation. If the sum of the impacts is far from
   the actual change, localization is the first thing to check.
-- Radiances need `ydiag_files` for a vertical position (the peak of the weighting
-  function). Without them they are localized only horizontally.
+- Radiances need `ydiag_files` for a vertical position: UFO's
+  `pressure_level_at_peak_of_weightingfunction_<channel>`, the CRTM layer k
+  (1 = model top) with the largest |dTau/d ln p|. That derivative is taken between
+  layers k and k+1, so the peak is placed halfway (in ln p) between those two model
+  levels of the nearest column. Without `ydiag_files` radiances are localized only
+  horizontally.
 - Surface data (`sfc`) take their level from the pressure, else the height, else the
   elevation of the station in `MetaData`.
 - GNSS-RO bending angle (`gnssrobndropp1d`) is placed at the tangent point: its

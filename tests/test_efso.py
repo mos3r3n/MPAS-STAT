@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from pathlib import Path
 
@@ -335,15 +336,17 @@ class TestEfso(EfsoCase):
             f["pressure_level_at_peak_of_weightingfunction_5"] = np.full((N_OBS, 1), 1.0)
         self.run_case("rad", sensors={"amsua_n19": {"variables": [5]}},
                       ydiag_files=[os.path.join(self.root, "ydiag_{obs}.nc4")])
-        with nc4.Dataset(os.path.join(self.root, "rad.nc")) as ds:      # second level from the top
-            np.testing.assert_allclose(ds["pressure"][:], np.geomspace(1000.0, 200.0, N_LEVEL)[-2], rtol=1e-4)
+        # UFO's peak layer 1 (the top) lies between the two top levels
+        top = np.sqrt(np.geomspace(1000.0, 200.0, N_LEVEL)[-1] * np.geomspace(1000.0, 200.0, N_LEVEL)[-2])
+        with nc4.Dataset(os.path.join(self.root, "rad.nc")) as ds:
+            np.testing.assert_allclose(ds["pressure"][:], top, rtol=1e-4)
         # MPAS-JEDI ydiags layout: the ObsDiag group
         with h5py.File(os.path.join(self.root, "ydiag_amsua_n19.nc4"), "w") as f:
             f["ObsDiag/pressure_level_at_peak_of_weightingfunction_5"] = np.full((N_OBS, 1), 1.0)
         self.run_case("rad_group", sensors={"amsua_n19": {"variables": [5]}},
                       ydiag_files=[os.path.join(self.root, "ydiag_{obs}.nc4")])
         with nc4.Dataset(os.path.join(self.root, "rad_group.nc")) as ds:
-            np.testing.assert_allclose(ds["pressure"][:], np.geomspace(1000.0, 200.0, N_LEVEL)[-2], rtol=1e-4)
+            np.testing.assert_allclose(ds["pressure"][:], top, rtol=1e-4)
         # no peak level for this channel: a warning, not a crash
         with h5py.File(os.path.join(self.root, "ydiag_amsua_n19.nc4"), "w") as f:
             f["ObsDiag/pressure_level_at_peak_of_weightingfunction_6"] = np.full((N_OBS, 1), 1.0)
@@ -400,6 +403,19 @@ class TestEfso(EfsoCase):
             results.append(self.run_case("q", **options)[0])
         self.assertGreater(np.abs(results[0]).max(), 0)
         np.testing.assert_array_equal(*results)
+
+    def test_radiance_peak_layer_to_model_levels(self):
+        """UFO's peak index k (1 = top) lies between MPAS levels n-k and n-k-1."""
+        from mpas_stat.efso.driver import locate_radiances
+        from mpas_stat.preempt.weights import unit_vectors
+        n = 10
+        lnp = np.log(np.tile(np.geomspace(1000.0, 10.0, n), (3, 1)))      # MPAS order: surface first
+        obs = SimpleNamespace(peak_level=np.array([1.0, 4.0, 9.0, np.nan]), lat=np.zeros(4), lon=np.zeros(4),
+                              lnp=np.full(4, -1.0))
+        locate_radiances(obs, unit_vectors(np.array([0.0, 30.0, 60.0]), np.zeros(3)), lnp)
+        expected = [0.5 * (lnp[0, n - k] + lnp[0, n - k - 1]) for k in (1, 4, 9)]
+        np.testing.assert_allclose(obs.lnp[:3], expected)
+        self.assertEqual(obs.lnp[3], -1.0)
 
     def test_transpose(self):
         rng = np.random.default_rng(0)

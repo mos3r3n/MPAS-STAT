@@ -225,14 +225,23 @@ def _impact_share(ctx, points, out):
 # ---------------------------------------------------------------------------
 def locate_radiances(obs: ObsVector, cell_xyz, lnp) -> None:
     """Give radiances the pressure of their weighting-function peak in the
-    nearest model column."""
+    nearest model column.
+
+    UFO's ``pressure_level_at_peak_of_weightingfunction`` is the Fortran index
+    k (1 = top) of the CRTM layer with the largest abs(dTau/dln p), where the
+    derivative of layer k is taken between layers k and k+1. The CRTM layers
+    are the model layers ordered top to bottom (n_Layers = the GeoVaLs' levels),
+    so k is between the MPAS levels n-k and n-k-1 (0-based, from the surface):
+    the peak gets the mean of their ln p."""
     if obs.peak_level is None:
         return
     rows = np.flatnonzero(np.isfinite(obs.peak_level))
     if rows.size:
+        n = lnp.shape[1]
         _, cell = cKDTree(cell_xyz).query(unit_vectors(obs.lat[rows], obs.lon[rows]))
-        level = np.clip(lnp.shape[1] - 1 - obs.peak_level[rows].astype(int), 0, lnp.shape[1] - 1)
-        obs.lnp[rows] = lnp[cell, level]
+        k = obs.peak_level[rows].astype(int)
+        upper, lower = np.clip(n - k, 0, n - 1), np.clip(n - k - 1, 0, n - 1)
+        obs.lnp[rows] = 0.5 * (lnp[cell, upper] + lnp[cell, lower])
 
 
 def _mean_state(runner, config, source, shapes):

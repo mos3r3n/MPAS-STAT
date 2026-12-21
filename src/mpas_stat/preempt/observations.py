@@ -30,7 +30,7 @@ class ObsVector:
     source: np.ndarray          # index into names
     names: list                 # "<sensor>:<variable>"
     hofx_analysis: Optional[np.ndarray] = None      # (nobs, N) analysis perturbations
-    peak_level: Optional[np.ndarray] = None         # radiances: levels below the top, NaN = unknown
+    peak_level: Optional[np.ndarray] = None         # radiances: UFO's peak layer, 1 = top; NaN = unknown
     departure_background: Optional[np.ndarray] = None   # EFSO verification: see load_verifying
 
 
@@ -105,8 +105,9 @@ PEAK_LEVEL = "pressure_level_at_peak_of_weightingfunction"
 
 
 def _peak_levels(path, channel, n_obs):
-    """Level of the weighting-function peak, counted from the model top;
-    None if the file has no such variable for ``channel``.
+    """Layer of the weighting-function peak, UFO's 1-based index from the model
+    top (see ``efso.driver.locate_radiances``); NaN where missing, None if the
+    file has no such variable for ``channel``.
 
     MPAS-JEDI ydiags files keep it in the ObsDiag group, one variable per
     channel; the file root and a (location, channel) array are accepted too."""
@@ -129,7 +130,7 @@ def _peak_levels(path, channel, n_obs):
                     break
     if peak is None:
         return None
-    return np.where((peak >= 0) & (peak < 1000), peak, np.nan)
+    return np.where((peak >= 1) & (peak < 1000), peak, np.nan)
 
 
 def load_observations(config, logger) -> ObsVector:
