@@ -180,12 +180,18 @@ def _map_axes(fig, n_panel, ncols, central_longitude):
     nrows = int(np.ceil(n_panel / ncols))
     kw = {"projection": projection} if info else {}
     axes = [fig.add_subplot(nrows, ncols, i + 1, **kw) for i in range(n_panel)]
+    if info:
+        info = dict(info, projection=projection)
     return axes, info
 
 
 def _decorate_map(ax, info, extent, coast_resolution):
     if info:
-        ax.set_extent([extent[2], extent[3], extent[0], extent[1]], crs=info["transform"])
+        if extent[3] - extent[2] >= 359 and extent[1] - extent[0] >= 179:
+            ax.set_global()
+        else:                                   # in the map's own coordinates (see the boxes)
+            central = 0.5 * (extent[2] + extent[3])
+            ax.set_extent([extent[2] - central, extent[3] - central, extent[0], extent[1]], crs=info["projection"])
         try:
             ax.coastlines(resolution=coast_resolution, linewidth=0.5, color="0.25")
         except Exception:                                   # no Natural Earth data
@@ -287,8 +293,15 @@ def plot_platform_maps(cycles, config):
             for k, (ax, field, title) in enumerate(zip(axes, panels, titles)):
                 is_sum = len(fields) > 1 and k == n - 1
                 lim = sum_limit if is_sum else limit
-                kw = {"transform": info["transform"]} if info else {}
-                meshes.append(ax.pcolormesh(lon_edges, lat_edges, field, cmap="RdBu_r", vmin=-lim, vmax=lim,
+                if info:
+                    # In the map's own coordinates (longitude from the centre), so
+                    # Cartopy never splits boxes at the dateline: older versions
+                    # fail there on masked data.
+                    kw, x_edges = {"transform": info["projection"]}, lon_edges - central
+                else:
+                    kw, x_edges = {}, lon_edges
+                meshes.append(ax.pcolormesh(x_edges, lat_edges, np.ma.masked_invalid(field), cmap="RdBu_r",
+                                            vmin=-lim, vmax=lim,
                                             rasterized=True, **kw))
                 _decorate_map(ax, info, extent, resolution)
                 ax.set_title(f"{title}  (sum {np.nansum(field):.3g})", fontsize=9)
