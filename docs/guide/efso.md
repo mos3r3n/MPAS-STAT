@@ -191,7 +191,11 @@ panel. The maps have coastlines when Cartopy is installed. Settings:
   function). Without them they are localized only horizontally.
 - Surface data (`sfc`) take their level from the pressure, else the height, else the
   elevation of the station in `MetaData`.
-- GNSS-RO is not supported (§6.2).
+- GNSS-RO bending angle (`gnssrobndropp1d`) is placed at the tangent point: its
+  latitude, longitude and `MetaData/height`, turned into a pressure with the
+  standard atmosphere. Its errors are large below about 5 km, so its impact is
+  mostly higher up. Give it the localization of the assimilation, e.g.
+  `sensors: {gnssrobndropp1d: {vertical_cutoff_lnp: 0.6}}`.
 
 ## 7.8 Code map
 

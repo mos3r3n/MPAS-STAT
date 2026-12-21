@@ -59,6 +59,35 @@ def _ln_pressure(data, n_obs, surface=False):
     return np.log(pres)
 
 
+def _gnssro_values(members, value, logger, name):
+    """Members' HofX as observation equivalents: hofx0_<i> holding the percent
+    innovation 100 (O - H_i) / O instead (older files) are converted back."""
+    with np.errstate(invalid="ignore", divide="ignore"):
+        ratio = np.nanmedian(np.abs(members[0])) / np.nanmedian(np.abs(value))
+    if 0.1 < ratio < 10.0:
+        return members
+    logger.info(f"{name}: hofx0_<i> look like percent innovations; converted to H = O (1 - p/100)")
+    return value[None, :] * (1.0 - members / 100.0)
+
+
+def _gnssro_members(path, variable, data, members, logger, name):
+    """GNSS-RO members' HofX as observation equivalents, and the departure.
+
+    MPAS-JEDI writes the simulated bending angle (refractivity) in hofx0_<i>;
+    some older files hold the percent innovation 100 (O - H_i) / O there
+    instead, which is converted back. The departure is ombg when the file has
+    it, else ObsValue minus the members' mean."""
+    with h5py.File(path, "r") as f:
+        value = np.asarray(f["ObsValue"][variable][:], dtype=np.float64) if "ObsValue" in f else None
+        has_ombg = "ombg" in f and variable in f["ombg"]
+    if value is None:
+        raise ValueError(f"{name}: GNSS-RO needs ObsValue in {path}")
+    value = np.where(np.isfinite(value) & (np.abs(value) < 1.0e10), value, np.nan)
+    members = _gnssro_values(members, value, logger, name)
+    departure = data["innov"] if has_ombg else value - np.nanmean(members, axis=0)
+    return members, np.asarray(departure, dtype=np.float64), value
+
+
 def _analysis_members(path, sensor, variable, bin_method, data, n_member, settings):
     """Members' HofX of the analysis, for the locations of ``data``."""
     analysis = load_observation_data(path, sensor, variable, bin_method, 0, n_member, settings) if path else None
@@ -119,9 +148,6 @@ def load_observations(config, logger) -> ObsVector:
         for sensor, options in config.sensor_options().items():
             sensor_config = get_obs_config(sensor)
             variables = options.get("variables") or sensor_config.variables
-            if set(variables) & set(_HOFX_IS_INNOVATION):
-                raise ValueError(f"{sensor}: GNSS-RO is not supported, because its HofX groups hold "
-                                 "the innovation in percent instead of the observation equivalent")
             path = _resolve_h5_path(template.replace("{obs}", source_obs_name(sensor)))
             if path is None:
                 logger.warning(f"No file for {sensor}: {template}")
@@ -130,10 +156,15 @@ def load_observations(config, logger) -> ObsVector:
                 name = f"{sensor}:{variable}"
                 data = load_observation_data(path, sensor, variable, sensor_config.bin_method, 0,
                                              config.n_member, settings)
-                if data is None or data["innov"] is None or data["obserr"] is None:
+                if (data is None or data["obserr"] is None or data["members"] is None
+                        or (data["innov"] is None and variable not in _HOFX_IS_INNOVATION)):
                     logger.warning(f"{name} skipped: no usable innovation, error or members in {path}")
                     continue
                 members = data["members"]
+                if variable in _HOFX_IS_INNOVATION:                  # GNSS-RO
+                    members, departure_ro, value_ro = _gnssro_members(path, variable, data, members,
+                                                                      logger, name)
+                    data = dict(data, innov=departure_ro)
                 after = None
                 if analysis_files:
                     path_analysis = _resolve_h5_path(
@@ -143,6 +174,8 @@ def load_observations(config, logger) -> ObsVector:
                     if after is None:
                         logger.warning(f"{name} skipped: no analysis HofX")
                         continue
+                    if variable in _HOFX_IS_INNOVATION:
+                        after = _gnssro_values(after, value_ro, logger, name + " (analysis)")
                 peak = np.full(members.shape[1], np.nan)
                 if ydiag_files and sensor_config.bin_method == LATITUDE:
                     path_ydiag = ydiag_files[i_file].replace("{obs}", source_obs_name(sensor))

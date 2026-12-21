@@ -173,6 +173,50 @@ class EfsoCase(unittest.TestCase):
 
 
 class TestEfso(EfsoCase):
+    def test_gnssro_matches_the_same_data_as_aircraft(self):
+        """GNSS-RO: the same data scaled to bending angles (in either file
+        layout) give the same impacts, because EFSO does not depend on units."""
+        scale, n = 1.0e-3, N_OBS
+        hofx = (self.y + 0)                                              # perturbations (obs, N)
+        mean = np.linspace(-1.0, 1.0, n) + 5.0
+        members_t = (mean[:, None] + hofx)                                # (obs, N) "temperatures"
+        obs = mean + self.d
+        height = 1000.0 * (44.33 * (1.0 - (self.obs_p / 1013.25) ** 0.19026))   # standard atmosphere, m
+
+        def write(path, value, members, percent):
+            with h5py.File(path, "w") as f:
+                f["MetaData/latitude"], f["MetaData/longitude"] = self.obs_lat, self.obs_lon
+                f["MetaData/height"] = height
+                for group, v in (("ObsValue", value), ("ObsError", self.error * scale),
+                                 ("EffectiveQC0", np.zeros(n))):
+                    f[f"{group}/bendingAngle"] = v
+                if not percent:                                          # one file with ombg, one without
+                    f["ombg/bendingAngle"] = value - members.mean(axis=1)
+                for k in range(N_MEMBER):
+                    h = members[:, k]
+                    f[f"hofx0_{k + 1}/bendingAngle"] = 100.0 * (value - h) / value if percent else h
+
+        with h5py.File(os.path.join(self.root, "rocheck_aircraft.h5"), "w") as f:
+            f["MetaData/latitude"], f["MetaData/longitude"] = self.obs_lat, self.obs_lon
+            f["MetaData/pressure"] = self.obs_p * 100
+            for group, v in (("ObsValue", obs), ("ObsError", self.error), ("EffectiveQC0", np.zeros(n)),
+                             ("ombg", obs - members_t.mean(axis=1))):
+                f[f"{group}/airTemperature"] = v
+            for k in range(N_MEMBER):
+                f[f"hofx0_{k + 1}/airTemperature"] = members_t[:, k]
+        for cutoff, rtol in ((0.0, 1e-6), (1.2, 2e-2)):      # with vertical localization: height vs pressure
+            reference = self.run_case("ro_ref", obs_files=[os.path.join(self.root, "rocheck_{obs}.h5")],
+                                      vertical_cutoff_lnp=cutoff)[0]
+            self.assertGreater(np.abs(reference).max(), 0.0)
+            for percent in (False, True):
+                write(os.path.join(self.root, f"ro{int(percent)}_gnssrobndropp1d.h5"), obs * scale,
+                      members_t * scale, percent)
+                impact = self.run_case(f"ro{int(percent)}", vertical_cutoff_lnp=cutoff,
+                                       obs_files=[os.path.join(self.root, f"ro{int(percent)}_{{obs}}.h5")],
+                                       sensors={"gnssrobndropp1d": {"variables": ["bendingAngle"]}})[0]
+                np.testing.assert_allclose(impact.sum(axis=0), reference.sum(axis=0), rtol=rtol,
+                                           atol=rtol * np.abs(reference.sum(axis=0)).max())
+
     def test_impacts_add_up_to_the_error_change(self):
         for name, kw in (("local", {}), ("fixed", {"advection_factor": 0.0}),
                          ("wide", {"horizontal_cutoff_km": 0.0, "vertical_cutoff_lnp": 0.0}),
