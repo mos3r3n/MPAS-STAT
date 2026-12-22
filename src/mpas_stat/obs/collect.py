@@ -7,9 +7,9 @@ mpas_stat.graphics plot_* function expects.
 """
 import os
 
-import netCDF4 as nc
 import numpy as np
 
+from ..core.ncache import open_nc
 from ..core.pooling import (
     aggregate,
     missing_components,
@@ -66,7 +66,7 @@ def _gather_stat_arrays(ncfiles, diagtype, display_vars, raw_vars, group_path,
     for ifile, ncfile in enumerate(ncfiles):
         if not os.path.exists(ncfile):
             continue
-        with nc.Dataset(ncfile, "r") as ds:
+        with open_nc(ncfile) as ds:
             if coords is None and all(c in ds.variables for c in trigger):
                 coords = [np.asarray(ds.variables[c][:], dtype=np.float64) for c in coord_vars]
             if diagtype not in ds.groups:
@@ -132,7 +132,7 @@ def collect_obs_stats_0d(diag_base_dir, exp_name, diagtype, diag_obs, cycles,
             print(f"WARNING: missing file: {ncfile}")
             continue
         cycle = datetime_to_cycle(cycle_time)
-        with nc.Dataset(ncfile, "r") as ds:
+        with open_nc(ncfile) as ds:
             if diagtype not in ds.groups:
                 continue
             diag_grp = ds.groups[diagtype]
@@ -367,7 +367,7 @@ def collect_obs_forecast_lead_0d(diag_base_dir, exp_name, diag_obs, cycles, lead
                 val = np.nan
                 comps = missing_components()
                 if os.path.exists(ncfile):
-                    with nc.Dataset(ncfile, "r") as ds:
+                    with open_nc(ncfile) as ds:
                         try:
                             grp = ds.groups["omf"].groups[gname].groups["0D"].groups[domain]
                             comps = read_components(grp, stat_disp)
@@ -578,7 +578,7 @@ def collect_obs_forecast_time_level_2d(diag_base_dir, exp_name, diag_obs, cycles
                 ncfile = obs_diag_forecast_file(diag_base_dir, exp_name, diag_obs, cycle_time, lead)
                 if not os.path.exists(ncfile):
                     continue
-                with nc.Dataset(ncfile, "r") as ds:
+                with open_nc(ncfile) as ds:
                     if coord is None and "Levels" in ds.variables:
                         coord = np.asarray(ds.variables["Levels"][:], dtype=np.float64)
                         nlev = coord.shape[0]
@@ -718,7 +718,7 @@ def _read_group_vars(ncfile, path, names):
     out = {}
     if not os.path.exists(ncfile):
         return out
-    with nc.Dataset(ncfile, "r") as ds:
+    with open_nc(ncfile) as ds:
         grp = _subgroup(ds, path)
         if grp is None:
             return out
@@ -834,7 +834,7 @@ def collect_obs_profile_pools(diag_base_dir, exp_name, diagtype, diag_obs, cycle
     for i, f in enumerate(files):
         if not os.path.exists(f):
             continue
-        with nc.Dataset(f, "r") as ds:
+        with open_nc(f) as ds:
             if coord is None and "Levels" in ds.variables:
                 coord = np.asarray(ds.variables["Levels"][:], dtype=np.float64)
                 nlev = coord.size
@@ -932,7 +932,7 @@ def collect_obs_normalized_departures(diag_base_dir, exp_name, diag_obs, cycles,
             if edges is None and files:
                 for f in files:
                     if os.path.exists(f):
-                        with nc.Dataset(f, "r") as ds:
+                        with open_nc(f) as ds:
                             if "NormDepBinEdges" in ds.variables:
                                 edges = np.asarray(ds.variables["NormDepBinEdges"][:])
                                 break
@@ -956,7 +956,7 @@ def collect_channel_covariance(diag_base_dir, exp_name, diag_obs, cycles, domain
         f = obs_diag_file(diag_base_dir, exp_name, diag_obs, c)
         if not os.path.exists(f):
             continue
-        with nc.Dataset(f, "r") as ds:
+        with open_nc(f) as ds:
             grp = _subgroup(ds, ("channel_covariance", domain))
             if grp is None:
                 continue

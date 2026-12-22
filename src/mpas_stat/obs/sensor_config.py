@@ -73,6 +73,12 @@ class ObservationConfig:
     below for any sensor that has one -- kept only for a sensor that wants
     a plain fixed-hour shift instead of "snap to the nearest valid hour"."""
 
+    cloud: bool = False
+    """Infrared radiances with cloud information (ABI, AHI): enables the
+    cloud verification of mpas_stat.obs.cloud (cloud categories,
+    contingency scores, symmetric cloud impact) when
+    statistics.cloud_verification is on."""
+
     cycle_valid_hours: Optional[List[int]] = None
     """Restrict this sensor's cycles to ONLY these UTC hours (e.g. [0, 12]
     for sondes -- radiosondes only launch at 00Z/12Z, regardless of
@@ -86,6 +92,16 @@ class ObservationConfig:
     above, which only shift from specific listed trigger hours. Takes
     priority over cycle_start_trigger_hours when both are set (they
     shouldn't both need to be)."""
+
+def _ir_imager() -> "ObservationConfig":
+    """ABI / AHI infrared channels 7-16 with cloud verification."""
+    chans = list(range(7, 17))
+    return ObservationConfig(
+        variables=chans, units=['K'] * len(chans),
+        labels=[f"({chr(97 + i)}) Channel {c}" for i, c in enumerate(chans)],
+        bin_method=LATITUDE, cloud=True,
+    )
+
 
 # ============================================================================
 # Sensor registry -- add new obs types here.
@@ -219,6 +235,13 @@ OBSERVATION_CONFIGS: Dict[str, ObservationConfig] = {
         variables=[3, 4, 5], units=['K', 'K', 'K'],
         labels=['(a) Channel 3', '(b) Channel 4', '(c) Channel 5'], bin_method=LATITUDE,
     ),
+    # Geostationary infrared imagers, channels 7-16 (stored by their
+    # Channel coordinate). cloud=True: all-sky cloud verification.
+    "abi_g16": _ir_imager(),   # GOES-16
+    "abi_g18": _ir_imager(),   # GOES-18
+    "abi_g19": _ir_imager(),   # GOES-19
+    "ahi_himawari8": _ir_imager(),   # Himawari-8
+    "ahi_himawari9": _ir_imager(),   # Himawari-9
     "amsua-cld": ObservationConfig(
         variables=[1, 2, 3, 4, 15], units=['K', 'K', 'K', 'K', 'K'],
         labels=['(a) Channel 1', '(b) Channel 2', '(c) Channel 3', '(d) Channel 4', '(e) Channel 15'],

@@ -27,10 +27,12 @@ from .common import (
     lead_valid_time_allowed,
     load_config,
     resolve_diag_base_dir,
-    resolve_domains,
+    sensor_domains,
+    split_situation,
     resolve_statistics_settings,
     resolve_time_settings,
 )
+from . import cloud
 from .matching import paired_indices, restrict_to_common_sample
 from .reader import (
     build_filename,
@@ -229,6 +231,21 @@ def _store_domain_stats(results: Dict, tag: str, idx: Tuple, iv: int, obs_vec: D
         valid = stats["count"][:num_lev] > 0
         results[f"{field}_{tag}_bin"][idx + (valid, iv)] = stats[agg][:num_lev][valid]
 
+    if "cloud_cfg" in results:
+        cloud.store(results, tag, idx, iv, obs_vec, qc, results["cloud_cfg"])
+
+
+def _allocate_cloud(results: Dict, config: Dict, diag_obs: str, settings: Dict, tags) -> None:
+    """Cloud-verification arrays for the O−B / O−F tags of a cloud-capable
+    sensor (mpas_stat.obs.cloud), when statistics.cloud_verification is on."""
+    if not (settings.get("cloud_verification") and get_obs_config(diag_obs).cloud):
+        return
+    cfg = cloud.settings_of(config)
+    tags = [t for t in tags if t != "oma"]
+    shape = results[f"count_{tags[0]}"].shape
+    cloud.allocate(results, tags, shape, len(cloud.sci_edges(cfg)) - 1)
+    results["cloud_cfg"] = cfg
+
 
 def _metadata(times, levels, obs_config, domains: Dict) -> Dict:
     return {
@@ -268,7 +285,7 @@ def process_experiment(config: Dict, diag_obs: str) -> Dict:
 
     adjusted_start, end_time, interval = resolve_time_settings(config, diag_obs)
     times = generate_cycles(adjusted_start, end_time, interval)
-    domains = resolve_domains(config)
+    domains = sensor_domains(config, diag_obs)
     grids = _resolve_stat_grids(config, diag_obs, obs_config, bin_method, file_kind="cycling")
     levels = grids["levels"]
 
@@ -284,6 +301,7 @@ def process_experiment(config: Dict, diag_obs: str) -> Dict:
     results.update(_metadata(times, levels, obs_config, domains))
     results["n_member"] = list(config["experiments"]["n_member"])
     results.update(_grid_metadata(grids))
+    _allocate_cloud(results, config, diag_obs, settings, ("omb", "oma"))
 
     plot_oma = config["plot_settings"].get("plot_oma", True)
     experiments = []
@@ -400,6 +418,21 @@ def _channel_covariances(results, config, diag_obs, experiments, times, domains,
             store_channel_covariance(results, (e["iexp"], it), omb, oma, domains)
 
 
+def _domain_qc(results: Dict, vec: Dict, qc, dom_name: str, dom_coords):
+    """QC-style mask (0 pass, NaN reject) of one domain: its lat/lon box
+    and, for a cloud-situation domain ("<domain>_OclrMclr", ...), the
+    situation (mpas_stat.obs.cloud.situation_mask). May return None for
+    the global domain without QC, as _apply_domain_mask does."""
+    base, situation = split_situation(dom_name)
+    q = _apply_domain_mask(qc, vec["lat"], vec["lon"], base, dom_coords)
+    if situation is None:
+        return q
+    threshold = (results.get("cloud_cfg") or cloud.DEFAULTS)["threshold"]
+    keep = cloud.situation_mask(vec, situation, threshold)
+    q = np.zeros(keep.size) if q is None else q
+    return np.where(keep, q, np.nan)
+
+
 def _store_innovation_stats(results, iexp, it, iv, omb_vec, oma_vec, domains,
                             levels, bin_method, grids, settings) -> None:
     """All OMB (and, when present, OMA) statistics of one experiment/cycle/variable."""
@@ -416,9 +449,7 @@ def _store_innovation_stats(results, iexp, it, iv, omb_vec, oma_vec, domains,
         _store_2d_stats(results, "oma", (iexp, it), iv, oma_vec, oma_bins, bin_method, grids)
 
     for idom, (dom_name, dom_coords) in enumerate(domains.items()):
-        omb_qc = _apply_domain_mask(
-            omb_vec["qc"], omb_vec["lat"], omb_vec["lon"], dom_name, dom_coords,
-        )
+        omb_qc = _domain_qc(results, omb_vec, omb_vec["qc"], dom_name, dom_coords)
         _store_domain_stats(results, "omb", (iexp, idom, it), iv,
                             omb_vec, omb_qc, omb_bins, levels, bin_method, settings)
         if "nd_rms_omb" in results:
@@ -428,9 +459,7 @@ def _store_innovation_stats(results, iexp, it, iv, omb_vec, oma_vec, domains,
             _store_ensemble_diagnostics(results, (iexp, idom, it), iv, omb_vec, omb_qc,
                                         omb_bins, levels, bin_method)
         if has_oma:
-            oma_qc = _apply_domain_mask(
-                oma_vec["qc"], oma_vec["lat"], oma_vec["lon"], dom_name, dom_coords,
-            )
+            oma_qc = _domain_qc(results, oma_vec, oma_vec["qc"], dom_name, dom_coords)
             _store_domain_stats(results, "oma", (iexp, idom, it), iv,
                                 oma_vec, oma_qc, oma_bins, levels, bin_method, settings)
             if "nd_rms_oma" in results:
@@ -569,7 +598,10 @@ def _store_error_diagnostics(results, idx, iv, omb_vec, oma_vec, domains, levels
     num_lev = len(levels)
     iexp, it = idx
     for idom, (dom_name, dom_coords) in enumerate(domains.items()):
-        qc = _apply_domain_mask(np.zeros(ia.size), lat, lon, dom_name, dom_coords)
+        sub = {"lat": lat, "lon": lon}
+        for key in ("cfy", "cfx"):
+            sub[key] = np.asarray(omb_vec[key])[ia] if omb_vec.get(key) is not None else None
+        qc = _domain_qc(results, sub, np.zeros(ia.size), dom_name, dom_coords)
         for prefix, values in products.items():
             if values is None:
                 continue
@@ -603,7 +635,7 @@ def process_forecast_experiment(config: Dict, diag_obs: str) -> Dict:
     adjusted_start, end_time, interval = resolve_time_settings(config, diag_obs, for_forecast=True)
     times = generate_cycles(adjusted_start, end_time, interval)
     leads = generate_forecast_leads(config)
-    domains = resolve_domains(config)
+    domains = sensor_domains(config, diag_obs)
     grids = _resolve_stat_grids(config, diag_obs, obs_config, bin_method, file_kind="forecast")
     levels = grids["levels"]
 
@@ -616,6 +648,7 @@ def process_forecast_experiment(config: Dict, diag_obs: str) -> Dict:
     results["n_member"] = list(config["experiments"]["n_member"])
     results["leads"] = leads
     results.update(_grid_metadata(grids))
+    _allocate_cloud(results, config, diag_obs, settings, ("omf",))
 
     hofx_dir = config["paths"].get("hofx_dir")
     experiments = [
@@ -669,10 +702,8 @@ def process_forecast_experiment(config: Dict, diag_obs: str) -> Dict:
                                     bin_values, bin_method, grids)
 
                     for idom, (dom_name, dom_coords) in enumerate(domains.items()):
-                        omf_qc = _apply_domain_mask(
-                            omf_vec["qc"], omf_vec["lat"], omf_vec["lon"],
-                            dom_name, dom_coords,
-                        )
+                        omf_qc = _domain_qc(results, omf_vec, omf_vec["qc"],
+                                            dom_name, dom_coords)
                         _store_domain_stats(results, "omf", (iexp, idom, it, il), iv,
                                             omf_vec, omf_qc, bin_values, levels, bin_method,
                                             settings)

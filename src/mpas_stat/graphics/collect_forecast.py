@@ -3,10 +3,10 @@ and the forecast scorecard.
 """
 import os
 
-import netCDF4 as nc
 import numpy as np
 
 from ..core.bootstrap import get_bootstrap_settings
+from ..core.ncache import open_nc
 from ..core.pooling import (
     PoolBuilder,
     aggregate,
@@ -65,7 +65,7 @@ def collect_forecast_lead_0d(cfg, stat_name):
                         crow.append(missing_components())
                         continue
                     path = f"{var_name}/0D/{region_name}/{stat_name}"
-                    with nc.Dataset(ncfile, "r") as ds:
+                    with open_nc(ncfile) as ds:
                         try:
                             comps = read_stat(ds, path)
                             row.append(float(comps[0]))
@@ -131,7 +131,7 @@ def collect_forecast_profiles_1d(cfg, profile_key, stat_name, lead_hour):
                     _maybe_print_missing(cfg, f"WARNING: missing file: {ncfile}")
                     continue
                 path = f"{var_name}/1D/{profile_key}/{stat_name}"
-                with nc.Dataset(ncfile, "r") as ds:
+                with open_nc(ncfile) as ds:
                     try:
                         comps = read_stat(ds, path)
                         arr = comps[0]
@@ -211,7 +211,7 @@ def collect_forecast_time_level_2d(cfg, profile_key, stat_name):
                         _maybe_print_missing(cfg, f"WARNING: missing file: {ncfile}")
                         continue
                     path = f"{var_name}/1D/{profile_key}/{stat_name}"
-                    with nc.Dataset(ncfile, "r") as ds:
+                    with open_nc(ncfile) as ds:
                         try:
                             comps = read_stat(ds, path)
                             arr = comps[0]
@@ -288,7 +288,7 @@ def collect_forecast_lat_vert_2d(cfg, section_key, stat_name, lead_hour):
                     _maybe_print_missing(cfg, f"WARNING: missing file: {ncfile}")
                     continue
                 path = f"{var_name}/2D/{section_key}/{stat_name}"
-                with nc.Dataset(ncfile, "r") as ds:
+                with open_nc(ncfile) as ds:
                     try:
                         comps = read_stat(ds, path)
                         arr = comps[0]
@@ -349,7 +349,7 @@ def collect_forecast_lat_lon_2d(cfg, stat_name, lead_hour):
                     _maybe_print_missing(cfg, f"WARNING: missing file: {ncfile}")
                     continue
                 path = f"{var_name}/2D/lat_lon/{stat_name}"
-                with nc.Dataset(ncfile, "r") as ds:
+                with open_nc(ncfile) as ds:
                     try:
                         comps = read_stat(ds, path)
                         arr = comps[0]
@@ -450,7 +450,7 @@ def collect_forecast_scorecard(cfg, stat_name):
                             comps_by_level[lvl].append(missing_components())
                         continue
 
-                    with nc.Dataset(ncfile, "r") as ds:
+                    with open_nc(ncfile) as ds:
                         if is_surface:
                             path = f"{var_name}/0D/{region_name}/{stat_name}"
                             try:

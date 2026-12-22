@@ -41,6 +41,7 @@ guide/overview
 guide/model_space
 guide/obs_space
 guide/radar
+guide/cloud
 guide/conventions
 guide/layout
 guide/methods
