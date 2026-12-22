@@ -4,10 +4,17 @@ A visual index of what MPAS-STAT draws. Each figure links to the section
 that explains it and the setting that turns it on.
 
 ```{note}
-Drawn by the current code from **synthetic** data, so the numbers mean
-nothing. Observation space compares a deterministic *Control* with a
-10-member ensemble *Test* over twelve 6-hourly cycles. Model space uses
-the small regional case from the test suite.
+Drawn by the current code from **synthetic** data with known errors
+(`tests/synthetic.py`), so the numbers illustrate the test case only.
+Observation space compares a deterministic *Control* with a 10-member
+ensemble *Test* whose background is better in the mid-troposphere; model
+space uses a small regional mesh on which *Test* is better around 5.5 km.
+
+The images are not stored in the repository. The documentation build
+draws them when they are missing, and so do
+`python -m pytest tests/test_gallery.py` and
+`python tests/gallery.py /tmp/gallery --update-docs` (add `--full` for
+larger samples and smoother figures).
 ```
 
 ## Observation space
