@@ -66,3 +66,5 @@ statistics:
   ensemble_diagnostics: true
   normalized_departures: true           # (O-B) / total spread: RMS should be 1
   rank_histogram_perturb: true          # add obs-error noise to members before ranking
+  ensemble_scores: true                 # CRPS and member RMS of O-B
+  crps_fair: true                       # finite-ensemble-unbiased CRPS (Ferro 2014)

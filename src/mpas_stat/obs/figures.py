@@ -40,6 +40,7 @@ from ..graphics.functions import (
     plot_normdep_profile,
     plot_profile_diff_1d,
     plot_profiles_1d,
+    plot_ensemble_budget,
     plot_rank_histogram,
     plot_rank_histogram_levels,
     plot_spread_skill,
@@ -65,6 +66,7 @@ from .collect import (
     collect_obs_time_level_2d,
 )
 from .common import (
+    ENSEMBLE_STAT_PREFIXES,
     STAT_KEYS,
     STAT_KEYS_2D,
     generate_cycles,
@@ -159,7 +161,7 @@ def _stat_keys(config, forecast=False):
                if (t == "hofx_forecast") == forecast]
     if any(m > 1 for m in members):
         return list(STAT_KEYS)
-    return [(d, p) for d, p in STAT_KEYS if p not in ("spread", "totSpread")]
+    return [(d, p) for d, p in STAT_KEYS if p not in ENSEMBLE_STAT_PREFIXES]
 
 
 def generate_time_series_graphics(config, diag_obs, graphic_out_dir, diag_base_dir):
@@ -371,7 +373,8 @@ def generate_ensemble_graphics(config, diag_obs, graphic_out_dir, diag_base_dir)
     domains = list(resolve_domains(config).keys())
     adjusted_start, end_time, interval = resolve_time_settings(config, diag_obs)
     cycles = generate_cycles(adjusted_start, end_time, interval)
-    coord_label, _ = _profile_axis_meta(bin_method)
+    coord_label, invert_y = _profile_axis_meta(bin_method)
+    time_agg = _time_aggregation(config)
     apply = config["plot_settings"].get("apply_domains") or domains
     domain_loop = [d for d in domains if d in apply]
     ens_cfg = config["plot_settings"].get("spread_skill", {}) or {}
@@ -400,6 +403,14 @@ def generate_ensemble_graphics(config, diag_obs, graphic_out_dir, diag_base_dir)
               for n in names}
         if any(ss.values()):
             jobs.append((plot_spread_skill, (ss, domain, cfg), {}))
+        if profile_key:
+            prof = {n: collect_obs_profiles_1d(diag_base_dir, n, "omb", diag_obs, cycles,
+                                               display_vars, raw_vars, profile_key,
+                                               coord_label, invert_y,
+                                               time_aggregation=time_agg)
+                    for n in names}
+            if any(p.get("Spread") or p.get("CRPS") for p in prof.values()):
+                jobs.append((plot_ensemble_budget, (prof, domain, profile_key, cfg), {}))
     return jobs
 
 
